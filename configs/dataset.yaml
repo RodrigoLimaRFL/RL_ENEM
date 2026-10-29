@@ -1,0 +1,35 @@
+# Configuração do dataset (Seção "Dados" da proposta, Tabela 1).
+# Anos são intervalos fechados [início, fim].
+
+data_dir: data          # raw/, interim/ e processed/ ficam aqui (fora do git)
+annotations_dir: annotations
+
+# Filtro de área: só Linguagens e Humanas.
+areas: [linguagens, humanas]
+# Questões de língua estrangeira (inglês/espanhol) fazem parte de Linguagens no
+# ENEM e no BLUEX; o enunciado e as alternativas são em português.
+include_foreign_language: true
+
+# Figuras entram como descrição textual. Questões com figura sem descrição são
+# descartadas (true) ou mantidas sem a figura (false).
+drop_figures_without_description: true
+# Legenda do BLUEX: "blind" (gerada sem ver a questão) ou "context" (com a
+# questão). A "blind" evita que a legenda antecipe a interpretação pedida.
+bluex_caption: blind
+
+# Remove do treino questões quase idênticas a alguma de validação/teste
+# (rapidfuzz.fuzz.ratio sobre texto normalizado, 0-100).
+decontamination_threshold: 90
+
+splits:
+  train:
+    - {source: enem_challenge, years: [2009, 2017]}
+    - {source: inep, years: [2018, 2019]}
+    - {source: bluex, years: [2018, 2025]}
+  val:
+    - {source: inep, years: [2020, 2021]}
+  test:
+    - {source: maritaca, years: [2022, 2024]}
+  test_clean:
+    - {source: unicamp, years: [2027, 2027]}
+    - {source: fuvest, years: [2027, 2027]}

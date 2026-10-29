@@ -1,0 +1,108 @@
+# RL ENEM
+
+Aprendizado por reforço com recompensa verificável (GRPO) em questões de
+Linguagens e Humanas de provas brasileiras. A proposta está em
+[`arxiv/main.tex`](arxiv/main.tex).
+
+Este repositório contém, por enquanto, a **construção do dataset**. A
+verificação das fontes que estavam marcadas como incertas na proposta está em
+[`docs/fontes.md`](docs/fontes.md).
+
+## Instalação
+
+```bash
+pip install -e ".[dev]"
+```
+
+Requer Python 3.10+. Tudo roda em CPU.
+
+## Construção do dataset
+
+```bash
+python -m rl_enem.build --config configs/dataset.yaml
+```
+
+Na primeira execução, os arquivos-fonte são baixados para `data/raw/` (cerca de
+100 MB, a maior parte do BLUEX), e o SHA-256 de cada um fica em
+`data/raw/MANIFEST.json`. Depois disso, `--offline` reconstrói sem acessar a
+rede. `data/` não é versionado.
+
+Saídas:
+
+| Arquivo | Conteúdo |
+|---|---|
+| `data/processed/{train,val,test,test_clean}.jsonl` | Questões aceitas, uma por linha (esquema em `src/rl_enem/schema.py`) |
+| `data/processed/stats.md` / `stats.json` | Contagens por partição, prova, área, e IC de 95% |
+| `data/interim/excluded.jsonl` | Questões descartadas e o motivo |
+| `data/interim/unlabeled.jsonl` | Questões ainda sem rótulo de área |
+| `data/interim/figures/` | Recortes das figuras da Unicamp/Fuvest, para descrever |
+
+### Partições
+
+| Partição | Fonte | Edições | Questões |
+|---|---|---|---:|
+| train | ENEM Challenge; PDFs do INEP; BLUEX | ENEM 2009-2019; Unicamp e Fuvest 2018-2025 | 1.593 |
+| val | PDFs do INEP (caderno ledor) | ENEM 2020-2021 | 189 |
+| test | `maritaca-ai/enem` | ENEM 2022-2024 | 270 |
+| test_clean | PDFs da Comvest e da Fuvest | Unicamp e Fuvest 2027 | 24 (só Unicamp, por enquanto) |
+
+Questões do treino quase idênticas a alguma questão de avaliação são removidas
+(`decontamination_threshold`). Hoje nenhuma é removida.
+
+### Formato de cada questão
+
+```json
+{"id": "enem2019_q023", "source": "inep", "exam": "ENEM", "year": 2019, "number": 23,
+ "statement": "...", "alternatives": ["...", "...", "...", "...", "..."], "answer": "C",
+ "area": "linguagens", "foreign_language": null, "has_figure": true,
+ "figure_description_source": "ledor", "split": "train",
+ "topic": null, "topic_secondary": null, "cognitive_demand": null, "meta": {}}
+```
+
+Figuras entram como texto (`Descrição da imagem: ...`) no enunciado. Os campos
+`topic` e `cognitive_demand` serão preenchidos na etapa de rotulagem.
+
+## Passos manuais pendentes
+
+1. **Revisar as áreas da Unicamp 2027** em
+   `annotations/areas/unicamp_2027.csv` (rascunho feito por LLM) e marcar
+   `revisado=sim`.
+2. **Descrever as figuras do teste limpo.** O build exporta os recortes para
+   `data/interim/figures/`. As descrições vão em
+   `annotations/figuras/<exame>_<ano>.jsonl`, uma linha por questão:
+   `{"id": "unicamp2027_q039", "descricoes": ["..."], "fonte": "legendagem_automatica"}`.
+   Sem descrição, as 14 questões de L+H da Unicamp com figura ficam de fora.
+3. **Fuvest 2027** (1ª fase prevista para 1/11/2026). O site da Fuvest não
+   permite download automatizado. Depois da prova:
+   * salve o caderno V1 em `data/raw/fuvest/2027/prova.pdf`;
+   * salve o gabarito em `data/raw/fuvest/2027/gabarito.pdf`, ou digite-o em
+     `annotations/gabaritos/fuvest_2027.csv` (colunas `numero,gabarito`);
+   * rotule as áreas em `annotations/areas/fuvest_2027.csv`;
+   * confira o layout `FUVEST` em `src/rl_enem/sources/vestibular.py`, que
+     ainda não foi testado com um PDF real da Fuvest.
+
+## Testes
+
+```bash
+python -m pytest
+```
+
+Os testes de integração (`tests/test_integration.py`) usam os PDFs de
+`data/raw/` e são pulados se o build ainda não rodou.
+
+## Estrutura
+
+```
+configs/dataset.yaml        partições, filtros e fontes
+annotations/                rótulos manuais (áreas, descrições de figura, gabaritos)
+docs/fontes.md              verificação das fontes de dados
+src/rl_enem/
+  build.py                  orquestra download, filtros, descontaminação e saídas
+  schema.py                 esquema Question e validação
+  enem.py                   área de cada questão do ENEM pelo número
+  pdf_text.py               extração de texto de PDF (colunas, fontes quebradas)
+  sources/huggingface.py    ENEM Challenge, maritaca-ai/enem, BLUEX
+  sources/inep.py           ENEM 2018-2021 dos PDFs oficiais (caderno ledor)
+  sources/vestibular.py     Unicamp e Fuvest dos PDFs oficiais
+tests/
+```

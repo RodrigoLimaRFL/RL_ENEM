@@ -1,0 +1,357 @@
+"""Unicamp e Fuvest (teste limpo) extraídos dos PDFs oficiais.
+
+Unicamp 2027: prova aplicada em 18/10/2026; a Comvest publica quatro versões
+(Q/Y, R/Z, S/W, T/X) com as mesmas 72 questões em ordens diferentes. Usamos a
+versão Q/Y e o gabarito correspondente.
+
+Fuvest 2027: 1ª fase prevista para 1/11/2026. O site da Fuvest bloqueia
+downloads automatizados, então os arquivos devem ser colocados manualmente em
+``data/raw/fuvest/<ano>/`` (ver README). O layout do PDF da Fuvest ainda não
+foi verificado; os padrões em ``FUVEST`` são uma primeira aproximação.
+
+Os PDFs não indicam a área das questões. Ela vem de
+``annotations/areas/<exame>_<ano>.csv`` (classificação automática conferida
+manualmente, conforme a proposta); sem o arquivo, ``area`` fica ``None``.
+"""
+
+from __future__ import annotations
+
+import csv
+import json
+import logging
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import pymupdf
+
+from ..download import Downloader
+from ..pdf_text import Line, extract_lines, join_lines, page_drawings, page_images
+from ..schema import LETTERS, Question
+from ..text import figure_block, normalize_ws
+
+log = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class Layout:
+    exam: str
+    header: re.Pattern  # início de questão; grupo 1 = número
+    alt: re.Pattern  # início de alternativa; grupo 1 = letra
+    n_alternatives: int
+    noise: tuple[re.Pattern, ...] = ()
+    shared: re.Pattern = re.compile(
+        r"(?i)^textos?\s+para\s+as\s+quest(?:ões|oes)\s+(\d+)\s*(?:,\s*\d+\s*)*(?:e|a)\s*(\d+)"
+    )
+
+
+UNICAMP = Layout(
+    exam="UNICAMP",
+    header=re.compile(r"^QUESTÃO\s+(\d{1,2})\s*$"),
+    alt=re.compile(r"^([a-d])\)\s"),
+    n_alternatives=4,
+    noise=(re.compile(r"^\d{1,2}$"), re.compile(r"^UNICAMP\b.*\d{4}"), re.compile(r"(?i)^rascunho$")),
+)
+
+FUVEST = Layout(  # não verificado em PDF real
+    exam="FUVEST",
+    header=re.compile(r"^(\d{2})\s*$"),
+    alt=re.compile(r"^\(?([A-E])\)\s"),
+    n_alternatives=5,
+    noise=(re.compile(r"(?i)^fuvest\b"), re.compile(r"^\d{1,2}$")),
+)
+
+UNICAMP_URLS = {
+    2027: ("https://www.comvest.unicamp.br/vest2027/F1/F1_2027_Q_Y.pdf",
+           "https://www.comvest.unicamp.br/wp-content/uploads/2026/10/gabarito_2027_QY.pdf"),
+}
+
+
+@dataclass
+class _Q:
+    number: int
+    header: Line
+    lines: list[Line] = field(default_factory=list)
+    preamble: list[Line] = field(default_factory=list)
+
+
+def parse_answer_key_pairs(text: str) -> dict[int, str | None]:
+    """Gabarito em pares ``número letra``. None = anulada."""
+    toks = [t.strip() for t in text.split() if t.strip()]
+    key: dict[int, str | None] = {}
+    for a, b in zip(toks, toks[1:]):
+        if a.isdigit() and 1 <= int(a) <= 200:
+            if b.upper() in LETTERS and len(b) == 1:
+                key.setdefault(int(a), b.upper())
+            elif b.lower().startswith("anulad") or b in ("*", "X"):
+                key.setdefault(int(a), None)
+    return key
+
+
+def read_csv_key(path: Path) -> dict[int, str | None]:
+    with path.open(encoding="utf-8") as f:
+        return {int(r["numero"]): (r["gabarito"].strip().upper() or None) for r in csv.DictReader(f)}
+
+
+def _continues(prev: Line, ln: Line, marker: Line) -> bool:
+    """A linha ainda pertence à alternativa iniciada em ``marker``?"""
+    return (
+        (ln.page, ln.col) == (prev.page, prev.col)
+        and ln.x0 > marker.x0 + 5
+        and ln.y0 - prev.y1 < 6
+    )
+
+
+def _is_last_alt(marker: Line, layout: Layout) -> bool:
+    letter = layout.alt.match(marker.text.strip()).group(1).upper()
+    return LETTERS.index(letter) == layout.n_alternatives - 1
+
+
+def split_questions(lines: list[Line], layout: Layout) -> list[_Q]:
+    """Agrupa linhas por questão; texto entre questões vira preâmbulo da seguinte."""
+    qs: list[_Q] = []
+    pending: list[Line] = []  # linhas após a última alternativa da questão anterior
+    in_alt: Line | None = None  # marcador da alternativa corrente
+    prev: Line | None = None
+    started = False
+    for ln in lines:
+        text = ln.text.strip()
+        if any(p.search(text) for p in layout.noise):
+            continue
+        m = layout.header.match(text)
+        if m:
+            started = True
+            qs.append(_Q(int(m.group(1)), ln, preamble=pending))
+            pending, in_alt, prev = [], None, None
+            continue
+        if not started:
+            continue
+        cur = qs[-1]
+        if layout.alt.match(text):
+            letter = layout.alt.match(text).group(1).upper()
+            if in_alt is None and letter != "A":
+                cur.lines.append(ln)  # "a)" no corpo do texto, não é alternativa
+                prev = ln
+                continue
+            in_alt = ln
+            cur.lines.append(ln)
+        elif in_alt is not None and _is_last_alt(in_alt, layout):
+            if not pending and _continues(prev, ln, in_alt):
+                cur.lines.append(ln)
+            else:
+                pending.append(ln)
+        else:
+            cur.lines.append(ln)
+        prev = ln
+    return qs
+
+
+def _parts(q: _Q, layout: Layout) -> tuple[str, list[str]] | None:
+    idx = [i for i, ln in enumerate(q.lines) if layout.alt.match(ln.text.strip())]
+    # mantém só a sequência final a, b, c, ...
+    seq: list[int] = []
+    want = layout.n_alternatives - 1
+    for i in reversed(idx):
+        if layout.alt.match(q.lines[i].text.strip()).group(1).upper() == LETTERS[want]:
+            seq.append(i)
+            want -= 1
+            if want < 0:
+                break
+    if len(seq) != layout.n_alternatives:
+        return None
+    seq.reverse()
+    statement = join_lines(q.lines[: seq[0]])
+    alts = []
+    for k, start in enumerate(seq):
+        end = seq[k + 1] if k + 1 < len(seq) else len(q.lines)
+        text = join_lines(q.lines[start:end])
+        alts.append(normalize_ws(layout.alt.sub("", text, count=1)))
+    return normalize_ws(statement), alts
+
+
+def _shared_targets(preamble: list[Line], layout: Layout) -> range | None:
+    for ln in preamble[:3]:
+        m = layout.shared.match(ln.text.strip())
+        if m:
+            return range(int(m.group(1)), int(m.group(2)) + 1)
+    return None
+
+
+# Páginas só com texto têm de 0 a 5 traços vetoriais (fios separadores); gráficos
+# e diagramas têm dezenas. Acima deste número na região da questão, há figura.
+_MIN_DRAWINGS_FOR_FIGURE = 8
+
+
+def _images_for(doc: pymupdf.Document, lines: list[Line]) -> list[tuple[int, pymupdf.Rect]]:
+    """Figuras (imagens raster ou gráficos vetoriais) na região ocupada pelas linhas."""
+    spans: dict[tuple[int, int], tuple[float, float]] = {}
+    for ln in lines:
+        k = (ln.page, ln.col)
+        y0, y1 = spans.get(k, (ln.y0, ln.y1))
+        spans[k] = (min(y0, ln.y0), max(y1, ln.y1))
+    found = []
+    for (page, col), (y0, y1) in spans.items():
+        pg = doc[page]
+        half = pg.rect.width / 2
+
+        def inside(r: pymupdf.Rect, margin: float) -> bool:
+            cx, cy = (r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2
+            return (cx >= half) == (col == 1) and y0 - margin <= cy <= y1 + margin
+
+        found += [(page, r) for r in page_images(pg) if inside(r, 5)]
+        vec = [r for r in page_drawings(pg) if inside(r, 0)]
+        if len(vec) >= _MIN_DRAWINGS_FOR_FIGURE:
+            box = pymupdf.Rect(vec[0])
+            for r in vec[1:]:
+                box |= r
+            found.append((page, box))
+    return found
+
+
+class FigureDescriptions(dict):
+    """{id: [descrição, ...]} lido de ``annotations/figuras/<exame>_<ano>.jsonl``.
+
+    Cada linha: ``{"id": ..., "descricoes": [...], "fonte": "legendagem_automatica" | "manual"}``.
+    As figuras a descrever são exportadas pelo build em ``data/interim/figures/``.
+    """
+
+    def __init__(self, data: dict[str, list[str]], source: str | None):
+        super().__init__(data)
+        self.source = source
+
+    @classmethod
+    def load(cls, path: Path) -> "FigureDescriptions":
+        if not path.exists():
+            return cls({}, None)
+        data, sources = {}, set()
+        with path.open(encoding="utf-8") as f:
+            for line in f:
+                if line.strip():
+                    r = json.loads(line)
+                    data[r["id"]] = list(r["descricoes"])
+                    sources.add(r.get("fonte", "manual"))
+        return cls(data, "+".join(sorted(sources)) or None)
+
+
+def load_areas(path: Path) -> dict[str, dict]:
+    if not path.exists():
+        return {}
+    with path.open(encoding="utf-8") as f:
+        return {r["id"]: r for r in csv.DictReader(f)}
+
+
+def parse_exam(
+    pdf_path: Path,
+    key: dict[int, str | None],
+    layout: Layout,
+    year: int,
+    edition: str,
+    areas: dict[str, dict],
+    figures_dir: Path | None = None,
+    descriptions: "FigureDescriptions | None" = None,
+) -> tuple[list[Question], list[str]]:
+    descriptions = descriptions or FigureDescriptions({}, None)
+    doc = pymupdf.open(pdf_path)
+    raw = split_questions(extract_lines(doc), layout)
+    shared: dict[int, list[Line]] = {}
+    for q in raw:
+        targets = _shared_targets(q.preamble, layout)
+        if targets:
+            for n in targets:
+                shared.setdefault(n, []).extend(q.preamble)
+        elif q.preamble:
+            shared.setdefault(q.number, []).extend(q.preamble)
+    out, errors = [], []
+    for q in raw:
+        qid = f"{layout.exam.lower()}{year}_q{q.number:03d}"
+        parts = _parts(q, layout)
+        if parts is None:
+            errors.append(f"{qid}: alternativas não encontradas")
+            continue
+        statement, alts = parts
+        pre = shared.get(q.number, [])
+        if pre:
+            statement = normalize_ws(join_lines(pre) + "\n\n" + statement)
+        if q.number not in key:
+            errors.append(f"{qid}: ausente do gabarito")
+            continue
+        answer = key[q.number]
+        imgs = _images_for(doc, pre + [q.header] + q.lines)
+        if figures_dir is not None:
+            figures_dir.mkdir(parents=True, exist_ok=True)
+            for k, (page, rect) in enumerate(imgs):
+                doc[page].get_pixmap(clip=rect, dpi=150).save(figures_dir / f"{qid}_{k}.png")
+        lab = areas.get(qid, {})
+        descs = descriptions.get(qid, [])
+        if descs:
+            statement = normalize_ws("\n".join(figure_block(d) for d in descs) + "\n\n" + statement)
+        out.append(
+            Question(
+                id=qid,
+                source=layout.exam.lower(),
+                exam=layout.exam,
+                year=year,
+                number=q.number,
+                edition=edition,
+                statement=statement,
+                alternatives=alts,
+                answer=answer,
+                nullified=answer is None,
+                area=(lab.get("area") or None),
+                subjects=[s for s in (lab.get("disciplinas") or "").split(";") if s],
+                foreign_language="ingles" if "ingles" in (lab.get("disciplinas") or "") else None,
+                has_figure=bool(imgs),
+                figure_description_source=descriptions.source if descs else None,
+                meta={"n_images": len(imgs), "area_revisada": lab.get("revisado") == "sim"},
+            )
+        )
+    return out, errors
+
+
+def load_unicamp(dl: Downloader, years: range, annotations: Path, interim: Path) -> list[Question]:
+    out = []
+    for year in years:
+        if year not in UNICAMP_URLS:
+            raise ValueError(f"Unicamp {year}: URLs não cadastradas em UNICAMP_URLS")
+        prova_url, gab_url = UNICAMP_URLS[year]
+        prova = dl.fetch(prova_url, f"unicamp/{year}/{prova_url.rsplit('/', 1)[1]}")
+        gab = dl.fetch(gab_url, f"unicamp/{year}/{gab_url.rsplit('/', 1)[1]}")
+        key = parse_answer_key_pairs("\n".join(p.get_text() for p in pymupdf.open(gab)))
+        areas = load_areas(annotations / "areas" / f"unicamp_{year}.csv")
+        descs = FigureDescriptions.load(annotations / "figuras" / f"unicamp_{year}.jsonl")
+        qs, errors = parse_exam(prova, key, UNICAMP, year, "Q_Y", areas, interim / "figures" / f"unicamp_{year}", descs)
+        for e in errors:
+            log.warning("Unicamp %d: %s", year, e)
+        log.info("Unicamp %d: %d questões extraídas, %d erros", year, len(qs), len(errors))
+        out.extend(qs)
+    return out
+
+
+def load_fuvest(dl: Downloader, years: range, annotations: Path, interim: Path) -> list[Question]:
+    """Lê ``data/raw/fuvest/<ano>/prova.pdf`` e o gabarito (PDF ou CSV manual)."""
+    out = []
+    for year in years:
+        folder = dl.raw_dir / "fuvest" / str(year)
+        prova = folder / "prova.pdf"
+        if not prova.exists():
+            log.warning("Fuvest %d: %s não encontrado; pulando (ver README)", year, prova)
+            continue
+        dl.register_local(prova)
+        csv_key = annotations / "gabaritos" / f"fuvest_{year}.csv"
+        if csv_key.exists():
+            key = read_csv_key(csv_key)
+        elif (folder / "gabarito.pdf").exists():
+            dl.register_local(folder / "gabarito.pdf")
+            key = parse_answer_key_pairs("\n".join(p.get_text() for p in pymupdf.open(folder / "gabarito.pdf")))
+        else:
+            log.warning("Fuvest %d: gabarito ausente; pulando", year)
+            continue
+        areas = load_areas(annotations / "areas" / f"fuvest_{year}.csv")
+        descs = FigureDescriptions.load(annotations / "figuras" / f"fuvest_{year}.jsonl")
+        qs, errors = parse_exam(prova, key, FUVEST, year, "V1", areas, interim / "figures" / f"fuvest_{year}", descs)
+        for e in errors:
+            log.warning("Fuvest %d: %s", year, e)
+        if not qs:
+            log.error("Fuvest %d: nenhuma questão extraída; o layout FUVEST precisa ser ajustado", year)
+        out.extend(qs)
+    return out
