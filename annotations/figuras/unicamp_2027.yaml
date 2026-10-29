@@ -1,0 +1,261 @@
+# Descrições textuais das figuras da Unicamp 2027 (1ª fase, versão Q/Y), só das
+# questões de Linguagens e Humanas. Formato em src/rl_enem/figures.py.
+#
+# Escritas por LLM (Claude) a partir das figuras do PDF oficial, no estilo das
+# descrições do caderno ledor do ENEM: descrevem e transcrevem o que se vê, sem
+# interpretar o que a questão pede. Valores lidos em gráficos são aproximados.
+# Ao conferir uma entrada, troque "revisado: nao" por "revisado: sim".
+# Recortes das figuras: data/interim/figures/unicamp_2027/ (gerados pelo build).
+
+- id: unicamp2027_q005
+  fonte: descricao_llm
+  revisado: nao
+  figuras:
+    - descricao: >-
+        Descrição da imagem: Fotografia de uma página de documento manuscrito
+        antigo, em papel amarelado, com linhas de escrita cursiva à direita.
+        Sobre o papel, à esquerda, está presa uma pequena bolsa escura de
+        tecido ou couro, amarrada na parte de cima, de onde sai uma tira longa
+        e dobrada que sobe até a borda superior do documento.
+
+- id: unicamp2027_q007
+  fonte: descricao_llm
+  revisado: nao
+  figuras:
+    - descricao: >-
+        Descrição da imagem: Fotografia de uma vitrine de exposição com duas
+        prateleiras iluminadas, em fundo amarelo, onde estão expostos lado a
+        lado diversos consoles e acessórios de videogame de diferentes épocas:
+        consoles de mesa, videogames portáteis de vários modelos e cores,
+        controles com fio, controles em forma de pistola, uma luva usada como
+        controle e um visor vermelho para os olhos.
+
+- id: unicamp2027_q027
+  fonte: descricao_llm
+  revisado: nao
+  figuras:
+    - apos: "Texto 1"
+      descricao: >-
+        Descrição da imagem: Captura de tela de um vídeo. No alto, o texto:
+        “Quando o óbvio precisa ser escancarado”. Um homem negro, sem camisa,
+        de boné, bermuda preta e luvas vermelhas, aparece de costas em uma rua
+        cheia de gente durante o carnaval; nas suas costas está escrito, em
+        letras brancas: “Não mate sua mina”. (Print de tela do vídeo postado no
+        Instagram pelo perfil @MidiaNinja.)
+    - apos: "Texto 2"
+      descricao: >-
+        Descrição da imagem: Ilustração colorida. No alto, em uma faixa
+        amarela, o título: “‘Fantasia’ nota: 10”. Abaixo, um homem negro visto
+        de costas, de boné, bermuda preta, tênis brancos e antebraços vermelhos,
+        com os braços levantados e a frase “Não mate sua mina” escrita nas
+        costas, caminha sobre um tapete vermelho, cercado de confetes e
+        serpentinas. Assinatura: Pxeira. (Imagem de Daniel Pxeira postada no
+        Instagram em seu perfil @danielpxeira.)
+
+- id: unicamp2027_q039
+  fonte: descricao_llm
+  revisado: nao
+  remover:
+    - "0,0 1860 1880 1900 1920 1940 1960 1980 2000 2020 2040 pardos brancos pretos"
+  figuras:
+    - apos: "Texto 1"
+      descricao: >-
+        Descrição do gráfico: Gráfico de linhas intitulado “Brasil, população
+        residente por cor/raça, 1872-2022 (%)”. O eixo horizontal vai de 1860 a
+        2040, e o vertical, de 0 a 80%. Há três linhas: brancos (tracejada),
+        pardos (pontilhada) e pretos (contínua). Brancos: cerca de 38% em 1872,
+        sobem até cerca de 64% em 1940, caem para cerca de 61% em 1960 e 52% em
+        1991, sobem para cerca de 54% em 2000 e chegam a cerca de 44% em 2022.
+        Pardos: cerca de 38% em 1872, caem até cerca de 21% em 1940, sobem para
+        cerca de 30% em 1960 e 43% em 1991, recuam para cerca de 39% em 2000 e
+        chegam a cerca de 45% em 2022, ficando acima dos brancos. Pretos: cerca
+        de 20% em 1872, cerca de 15% entre 1890 e 1940, caem para cerca de 9% em
+        1960 e 5% em 1991 e sobem para cerca de 10% em 2022.
+
+- id: unicamp2027_q041
+  fonte: descricao_llm
+  revisado: nao
+  figuras:
+    - apos: "Texto 2"
+      descricao: >-
+        Descrição do diagrama: Duas elipses que se sobrepõem parcialmente. Acima
+        delas, uma linha tracejada horizontal, cortada por uma linha tracejada
+        diagonal, separa os rótulos “ciências”, à esquerda, e “negacionismos”,
+        à direita. Dentro da elipse da esquerda está escrito “controvérsias” e,
+        dentro da elipse da direita, “falsas controvérsias”. A região de
+        interseção entre as duas elipses está pintada de cinza.
+
+- id: unicamp2027_q051
+  fonte: descricao_llm
+  revisado: nao
+  figuras:
+    - apos: "Produção de etanol por matéria-prima no estado de Mato Grosso"
+      descricao: >-
+        Descrição do gráfico: Gráfico de barras com a participação percentual
+        da cana-de-açúcar (barras escuras) e do milho (barras claras) na
+        produção de etanol, ano a ano, com eixo vertical de 0 a 100%. Valores
+        aproximados: 2017, cana 94% e milho 6%; 2018, cana 91% e milho 9%;
+        2019, cana 85% e milho 15%; 2020, cana 74% e milho 26%; 2021, cana 62%
+        e milho 38%; 2022, cana 60% e milho 40%; 2023, cana 56% e milho 44%;
+        2024, cana 52% e milho 48%.
+
+- id: unicamp2027_q052
+  fonte: descricao_llm
+  revisado: nao
+  # O texto da tabela sai da extração com as colunas fora de ordem; a
+  # transcrição abaixo o substitui.
+  remover:
+    - >-
+      Taxa de População População Município Crescimento em 2010 em 2022 (%)
+      Senador Canedo (GO) 84.443 155.635 84.31 Fazenda Rio Grande (PR) 81.675
+      148.873 82.27 Luís Eduardo Magalhães (BA) 60.105 107.909 79.53
+      Parauapebas (PA) 153.908 267.836 74.02 Sinop (MT) 113.099 196.312 73.58
+      Sorriso (MT) 66.521 110.635 66.32 Camboriú (SC) 62.361 103.074 65.29
+      Palhoça (SC) 137.334 222.598 62.09 Maricá (RJ) 127.461 197.277 54.77 São
+      José de Ribamar (MA) 163.045 244.579 50.01
+  figuras:
+    - apos: "As 10 cidades brasileiras entre 100 mil e 500 mil habitantes"
+      descricao: |-
+        Descrição da tabela: Quatro colunas: Município; População em 2010; População em 2022; Taxa de crescimento (%).
+        Senador Canedo (GO); 84.443; 155.635; 84,31
+        Fazenda Rio Grande (PR); 81.675; 148.873; 82,27
+        Luís Eduardo Magalhães (BA); 60.105; 107.909; 79,53
+        Parauapebas (PA); 153.908; 267.836; 74,02
+        Sinop (MT); 113.099; 196.312; 73,58
+        Sorriso (MT); 66.521; 110.635; 66,32
+        Camboriú (SC); 62.361; 103.074; 65,29
+        Palhoça (SC); 137.334; 222.598; 62,09
+        Maricá (RJ); 127.461; 197.277; 54,77
+        São José de Ribamar (MA); 163.045; 244.579; 50,01
+
+- id: unicamp2027_q053
+  fonte: descricao_llm
+  revisado: nao
+  figuras:
+    - apos: "Mapa de Biomas e das zonas de intensidade do uso da terra na Austrália"
+      descricao: >-
+        Descrição do mapa: Mapa da Austrália com a distribuição de cinco biomas
+        (floresta, savana, vegetação mediterrânea, campos e deserto) e letras
+        que indicam a zona de intensidade de uso da terra de cada área: A, zona
+        relativamente natural; B, zona de uso extensivo da terra; C, zona de uso
+        intensivo da terra. Há escala de 0 a 3.280 km e indicação do norte. O
+        deserto ocupa a maior parte do interior e do oeste do continente; a
+        grande área central de deserto é marcada com A, e porções menores de
+        deserto, no litoral oeste e no centro-leste, são marcadas com C; nenhuma
+        área de deserto é marcada com B. A savana cobre o norte e boa parte do
+        leste: no norte, alternam-se áreas marcadas com A e com C; a grande área
+        do nordeste é marcada com C; a faixa leste é marcada com B; e há áreas
+        de savana marcadas com A no oeste, no centro-norte, no centro-leste e no
+        sudoeste. A floresta aparece em faixas no litoral leste, no sudeste, no
+        extremo sudoeste e na Tasmânia, marcadas com B e com C. A vegetação
+        mediterrânea e os campos ficam no sudoeste e no sudeste, marcados
+        principalmente com B, e uma faixa de vegetação mediterrânea no litoral
+        sul é marcada com C.
+
+- id: unicamp2027_q054
+  fonte: descricao_llm
+  revisado: nao
+  figuras:
+    - apos: "Precipitação Acumulada (em mm) – Anual"
+      descricao: >-
+        Descrição do mapa 1: Mapa dos estados do Sudeste (Minas Gerais, São
+        Paulo, Rio de Janeiro e Espírito Santo) com a precipitação acumulada
+        anual média, em seis faixas: menos de 1.000 mm; 1.000,01 a 1.200 mm;
+        1.200,01 a 1.400 mm; 1.400,01 a 1.600 mm; 1.600,01 a 1.800 mm; e mais
+        de 1.800 mm. Estão marcadas quatro regiões metropolitanas (RM): 1, Belo
+        Horizonte; 2, Rio de Janeiro; 3, São Paulo; 4, Vitória. Os menores
+        valores (abaixo de 1.200 mm) ficam no norte de Minas Gerais. A RM de
+        Belo Horizonte está no limite entre as faixas de 1.200,01 a 1.400 mm e
+        de 1.400,01 a 1.600 mm. As RMs do Rio de Janeiro, de São Paulo e de
+        Vitória estão na faixa de 1.600,01 a 1.800 mm. Há uma pequena área com
+        mais de 1.800 mm no litoral sul de São Paulo.
+    - apos: "Evapotranspiração Potencial (em mm) – Anual"
+      descricao: >-
+        Descrição do mapa 2: Mapa dos mesmos estados com a evapotranspiração
+        potencial anual média, em cinco faixas: menos de 1.400 mm; 1.400,01 a
+        1.600 mm; 1.600,01 a 1.800 mm; 1.800,01 a 2.000 mm; e mais de 2.000 mm,
+        com as mesmas quatro regiões metropolitanas. Os maiores valores (acima
+        de 1.800 mm, com uma pequena área acima de 2.000 mm) ficam no norte de
+        Minas Gerais, e há uma pequena área de 1.800,01 a 2.000 mm no litoral
+        norte do Rio de Janeiro. A RM de Belo Horizonte está na faixa de
+        1.400,01 a 1.600 mm. A RM de São Paulo está na faixa de menos de 1.400
+        mm. A RM do Rio de Janeiro está entre as faixas de 1.400,01 a 1.600 mm e
+        de 1.600,01 a 1.800 mm. A RM de Vitória está na faixa de 1.600,01 a
+        1.800 mm.
+
+- id: unicamp2027_q055
+  fonte: descricao_llm
+  revisado: nao
+  figuras:
+    - apos: "quando comparado à imagem aérea do campus"
+      descricao: >-
+        Descrição das imagens: À esquerda, o logotipo da Unicamp: um semicírculo
+        formado por várias faixas escuras e curvas, dispostas em anéis e
+        separadas por espaços em direção ao centro, com três pequenos círculos
+        vermelhos na borda; abaixo, a palavra “UNICAMP”. À direita, uma imagem
+        aérea do campus, com indicação do norte: as vias formam um anel em torno
+        de uma praça circular arborizada, e dele partem ruas em direção às
+        bordas, cruzando outros anéis maiores; entre as vias há prédios,
+        estacionamentos e áreas verdes.
+
+- id: unicamp2027_q056
+  fonte: descricao_llm
+  revisado: nao
+  # Os rótulos do gráfico saem da extração sem os valores; a descrição os substitui.
+  remover:
+    - >-
+      % of people who say _______ immigrants living in the U.S. illegally
+      should be deported. Total Among those who support deportation, % of who
+      say immigrants in the U.S. illegally should be deported if they...
+      Committed violent crimes Committed nonviolent crimes Arrived in the
+      country in last four years Have a job Are parents of children born in the
+      U.S. Came to the U.S. as children Are married to a U.S. citizen
+  figuras:
+    - apos: "Os dados a seguir são de uma pesquisa feita com adultos"
+      descricao: >-
+        Descrição do gráfico: Gráfico de barras intitulado “Americans’ Views of
+        Deportations”. Primeira parte: “% of people who say _______ immigrants
+        living in the U.S. illegally should be deported.” Total: All, 32; Some,
+        51; None, 16. Segunda parte, ligada à barra “Some”: “Among those who
+        support some deportation, % of who say immigrants in the U.S. illegally
+        should be deported if they...”: Committed violent crimes, 97; Committed
+        nonviolent crimes, 52; Arrived in the country in last four years, 44;
+        Have a job, 15; Are parents of children born in the U.S., 14; Came to
+        the U.S. as children, 9; Are married to a U.S. citizen, 5.
+
+- id: unicamp2027_q057
+  fonte: descricao_llm
+  revisado: nao
+  figuras:
+    - apos: "Leia os depoimentos de dois artistas."
+      descricao: >-
+        Descrição da imagem: Fotografia de Wagner Moura, homem de cabelo curto
+        escuro, barba e bigode, de camiseta preta, olhando para a frente, sobre
+        fundo claro.
+    - antes: "“I want to remind us"
+      descricao: >-
+        Descrição da imagem: Fotografia de Toni Morrison, mulher idosa de
+        cabelos grisalhos em tranças, de blusa preta de gola alta e casaco
+        cinza, com os braços apoiados sobre uma mesa.
+
+- id: unicamp2027_q059
+  fonte: descricao_llm
+  revisado: nao
+  figuras:
+    - antes: "“We’re seeing an increase"
+      descricao: >-
+        Descrição da imagem: Captura de tela de um vídeo em que um homem jovem,
+        de cabelo escuro, barba, óculos de armação redonda e camiseta salmão,
+        fala para a câmera com a boca aberta, em expressão de espanto. Sobre a
+        imagem há duas legendas com a expressão “I'm gagged”.
+
+- id: unicamp2027_q062
+  fonte: descricao_llm
+  revisado: nao
+  figuras:
+    - antes: "The foundational principle"
+      descricao: >-
+        Descrição da imagem: Capa do livro “Animal Rights – The Abolitionist
+        Approach”, de Gary L. Francione e Anna Charlton, com uma gravura em
+        preto e branco repleta de figuras de animais e pessoas em torno de uma
+        faixa central com a palavra “ABOLITION”.

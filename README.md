@@ -44,7 +44,7 @@ Saídas:
 | train | ENEM Challenge; PDFs do INEP; BLUEX | ENEM 2009-2019; Unicamp e Fuvest 2018-2025 | 1.593 |
 | val | PDFs do INEP (caderno ledor) | ENEM 2020-2021 | 189 |
 | test | `maritaca-ai/enem` | ENEM 2022-2024 | 270 |
-| test_clean | PDFs da Comvest e da Fuvest | Unicamp e Fuvest 2027 | 24 (só Unicamp, por enquanto) |
+| test_clean | PDFs da Comvest e da Fuvest | Unicamp e Fuvest 2027 | 38 (só Unicamp, por enquanto) |
 
 Questões do treino quase idênticas a alguma questão de avaliação são removidas
 (`decontamination_threshold`). Hoje nenhuma é removida.
@@ -64,20 +64,19 @@ Figuras entram como texto (`Descrição da imagem: ...`) no enunciado. Os campos
 
 ## Passos manuais pendentes
 
-1. **Revisar as áreas da Unicamp 2027** em
-   `annotations/areas/unicamp_2027.csv` (rascunho feito por LLM) e marcar
-   `revisado=sim`.
-2. **Descrever as figuras do teste limpo.** O build exporta os recortes para
-   `data/interim/figures/`. As descrições vão em
-   `annotations/figuras/<exame>_<ano>.jsonl`, uma linha por questão:
-   `{"id": "unicamp2027_q039", "descricoes": ["..."], "fonte": "legendagem_automatica"}`.
-   Sem descrição, as 14 questões de L+H da Unicamp com figura ficam de fora.
-3. **Fuvest 2027** (1ª fase prevista para 1/11/2026). O site da Fuvest não
+1. **Revisar as descrições das figuras da Unicamp 2027** em
+   `annotations/figuras/unicamp_2027.yaml` (escritas por LLM) e marcar
+   `revisado: sim` em cada uma. Os recortes das figuras ficam em
+   `data/interim/figures/unicamp_2027/`. O formato do arquivo (incluindo onde
+   cada descrição é inserida e trechos a remover do enunciado) está em
+   `src/rl_enem/figures.py`. Sem descrição, uma questão com figura fica de fora.
+2. **Fuvest 2027** (1ª fase prevista para 1/11/2026). O site da Fuvest não
    permite download automatizado. Depois da prova:
    * salve o caderno V1 em `data/raw/fuvest/2027/prova.pdf`;
    * salve o gabarito em `data/raw/fuvest/2027/gabarito.pdf`, ou digite-o em
      `annotations/gabaritos/fuvest_2027.csv` (colunas `numero,gabarito`);
-   * rotule as áreas em `annotations/areas/fuvest_2027.csv`;
+   * rotule as áreas em `annotations/areas/fuvest_2027.csv` e descreva as
+     figuras em `annotations/figuras/fuvest_2027.yaml`;
    * confira o layout `FUVEST` em `src/rl_enem/sources/vestibular.py`, que
      ainda não foi testado com um PDF real da Fuvest.
 
@@ -101,6 +100,7 @@ src/rl_enem/
   schema.py                 esquema Question e validação
   enem.py                   área de cada questão do ENEM pelo número
   pdf_text.py               extração de texto de PDF (colunas, fontes quebradas)
+  figures.py                aplica as descrições de figura anotadas ao enunciado
   sources/huggingface.py    ENEM Challenge, maritaca-ai/enem, BLUEX
   sources/inep.py           ENEM 2018-2021 dos PDFs oficiais (caderno ledor)
   sources/vestibular.py     Unicamp e Fuvest dos PDFs oficiais
