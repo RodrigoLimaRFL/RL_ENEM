@@ -1,0 +1,155 @@
+% Short paper em formato ABNT (abnTeX2), uma coluna.
+% Convenção: texto em VERMELHO = incerto; a explicação vem entre parênteses.
+\documentclass[article,12pt,oneside,a4paper,brazil]{abntex2}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}          % Times, conforme a ABNT
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{url}
+\usepackage[alf]{abntex2cite}  % citações (SOBRENOME et al., ano)
+\hypersetup{hidelinks}
+
+% Marca de incerteza: texto em vermelho + explicação entre parênteses.
+\newcommand{\inc}[2]{\textcolor{red}{#1 (#2)}}
+% Aviso solto (sem texto afirmado): só a explicação em vermelho.
+\newcommand{\aviso}[1]{\textcolor{red}{(#1)}}
+
+\titulo{Aprendizado por reforço com recompensa verificável em provas brasileiras de Linguagens e Humanas}
+\tituloestrangeiro{Reinforcement learning with verifiable rewards on Brazilian Languages and Humanities exams}
+\autor{\textcolor{red}{[Nome(s) do(s) aluno(s)] (preencher)}}
+\data{2026}
+
+\begin{document}
+
+\selectlanguage{brazil}
+\maketitle
+
+\begin{resumo}
+Este trabalho propõe investigar se o aprendizado por reforço com recompensas verificáveis (RLVR), por meio do algoritmo GRPO, melhora o desempenho do modelo Qwen3-14B em questões de múltipla escolha de Linguagens e Humanas de provas brasileiras (ENEM, BLUEX, Unicamp e Fuvest). O gabarito oficial é a recompensa. Quatro variantes de recompensa serão comparadas, e os resultados serão analisados por tópico e por demanda cognitiva (interpretação de texto ou conhecimento externo). O teste final usa as provas de primeira fase da Unicamp e da Fuvest de 2027, aplicadas depois do lançamento do modelo-base.
+
+\textbf{Palavras-chave}: Aprendizado por reforço. GRPO. ENEM. Língua portuguesa. Raciocínio.
+\end{resumo}
+
+\begin{resumo}[Abstract]
+\begin{otherlanguage*}{english}
+This paper proposes to investigate whether reinforcement learning with verifiable rewards (RLVR), through the GRPO algorithm, improves Qwen3-14B on multiple-choice Languages and Humanities questions from Brazilian exams (ENEM, BLUEX, Unicamp and Fuvest). The official answer key is the reward. Four reward variants will be compared, and results will be analyzed by topic and by cognitive demand (text interpretation or external knowledge). The final test uses the 2027 first-phase Unicamp and Fuvest exams, administered after the base model's release.
+
+\textbf{Keywords}: Reinforcement learning. GRPO. ENEM. Portuguese language. Reasoning.
+\end{otherlanguage*}
+\end{resumo}
+
+\section{Introdução}
+
+Modelos de linguagem raciocinam melhor quando treinados com aprendizado por reforço e uma recompensa que pode ser checada automaticamente, o chamado RLVR. Em matemática e código, a resposta correta é fácil de verificar, e essa é a base da maior parte dos trabalhos da área. O algoritmo GRPO \cite{shao2024} dispensa o modelo de valor e estima a vantagem de cada resposta comparando-a com as demais respostas amostradas para a mesma pergunta.
+
+Alguns trabalhos já levam o RLVR para fora de matemática e código. \citeonline{su2025} o estendem a medicina, química, psicologia, economia e educação, usando um modelo verificador para dar a recompensa. \citeonline{yu2025rlpr} propõem extrapolá-lo para domínios gerais sem verificadores externos. Em outros idiomas, \citeonline{dobler2026} fazem um estudo em larga escala de GRPO em configurações não inglesas e multilíngues. Em português, o trabalho mais próximo que encontrei é o Bode Reasoning \cite{garcia2026}, que usa ajuste supervisionado (SFT) em um Qwen3-4B com 13.961 instâncias de provas brasileiras e traduções. O raciocínio em português aparece em até 98,7\% das saídas, com queda moderada de acurácia. O único trabalho de RLVR em português que encontrei está na área da saúde \cite{abonizio2026}.
+
+Provas de vestibular são um alvo natural para o RLVR em português, porque trazem gabarito oficial e cobrem demandas diferentes, da interpretação de texto ao conhecimento histórico e geográfico. Elas já são usadas como teste para sistemas de inteligência artificial desde \citeonline{silveira2017}, e há conjuntos organizados como o BLUEX \cite{almeida2023,santos2025} e avaliações com o ENEM \cite{pires2023}. Esses trabalhos medem o desempenho de modelos.
+
+\inc{Pelo que sei, não existe trabalho de RLVR com gabarito oficial em ENEM e vestibulares}{a conclusão vem de buscas limitadas, sem revisão sistemática da literatura; pode haver trabalhos que não encontrei}.
+
+Este trabalho propõe preencher essa lacuna com as seguintes perguntas de pesquisa:
+\begin{alineas}
+  \item \textbf{PP1}: o GRPO com o gabarito oficial como recompensa melhora a acurácia do Qwen3-14B em Linguagens e Humanas, em relação ao modelo sem treino?
+  \item \textbf{PP2}: onde o ganho aparece, por tópico e por demanda cognitiva (interpretação ou conhecimento externo), e ele se transfere entre demandas?
+  \item \textbf{PP3}: variantes de recompensa com formato, tamanho e idioma do raciocínio mudam o resultado ou o idioma em que o modelo raciocina?
+\end{alineas}
+
+\section{Materiais e métodos}
+
+\subsection{Dados}
+
+O dado é texto em português: enunciado e quatro ou cinco alternativas. Questões com figura entram como descrição textual, produzida por legendagem automática \cite{santos2025}. Só entram questões das áreas de Linguagens e de Humanas. A Tabela~\ref{tab:dados} resume as partições, desenhadas para que nenhuma prova de treino apareça na validação nem no teste.
+
+\begin{table}[htb]
+\centering
+\caption{Partições de dados}
+\label{tab:dados}
+\small
+\begin{tabular}{@{}p{2.1cm}p{4.0cm}p{3.1cm}p{5.2cm}@{}}
+\toprule
+\textbf{Partição} & \textbf{Fonte} & \textbf{Edições} & \textbf{Questões} \\
+\midrule
+Treino & ENEM \cite{silveira2017}; BLUEX \cite{almeida2023} & ENEM 2009--2019; BLUEX 2018--2025 & \inc{1.000 a 1.300}{estimativa minha, ainda não contada} \\
+Validação & ENEM & 2020--2021 & \aviso{a contar} \\
+Teste principal & ENEM \cite{pires2023} & 2022--2024 & \inc{cerca de 270}{estimativa minha, ainda não contada} \\
+Teste limpo & Unicamp e Fuvest, primeira fase & 2027 & \inc{70 a 90}{estimativa após o filtro de área; as provas completas têm 72 questões (Unicamp) e 80 (Fuvest), mas não sei quantas são de Linguagens e Humanas} \\
+\bottomrule
+\end{tabular}
+\fonte{Elaborado pelos autores.}
+\end{table}
+
+Algumas fontes e datas ainda precisam de confirmação:
+\begin{alineas}
+  \item o ENEM Challenge \cite{silveira2017} cobre 2009--2017; \inc{a fonte das edições de 2018 e 2019 ainda não foi definida}{o conjunto que vi no Zenodo/UFCG cobre 2010--2022, mas não identifiquei seu autor, então não o citei};
+  \item \inc{a fonte do ENEM 2020--2021 usado na validação}{ainda não escolhi entre o conjunto do Zenodo/UFCG e o ENEM multilíngue de 2021--2022};
+  \item \inc{o BLUEX até 2025}{o artigo original \cite{almeida2023} é de 2023; não verifiquei se as edições de 2024 e 2025 já estão disponíveis no repositório};
+  \item \inc{o ENEM 2024 no conjunto de teste}{o conjunto \citeonline{pires2023} foi descrito antes de 2024; confirmar se o repositório \texttt{maritaca-ai/enem} inclui 2024 e se a licença permite este uso};
+  \item \inc{a prova da Fuvest de 2027, com aplicação prevista para 1.º de novembro de 2026}{a data é a que consta no calendário que consultei; a prova ainda não foi aplicada na data desta versão, e a Unicamp foi aplicada em 18 de outubro de 2026}.
+\end{alineas}
+
+O teste limpo é pequeno. Com 70 a 90 questões, o intervalo de confiança da acurácia fica em torno de \inc{$\pm 10$ pontos percentuais}{estimativa grosseira, a calcular após a contagem real}. Por isso o ENEM 2022--2024 é o teste principal, e Unicamp e Fuvest 2027 servem como verificação contra contaminação.
+
+\subsection{Modelo}
+
+O modelo-base é o Qwen3-14B \cite{yang2025qwen3}, um modelo denso de 14 bilhões de parâmetros com modo de raciocínio (\textit{thinking}). \inc{Ele é distribuído sob licença Apache 2.0}{vi essa licença para o Qwen3-30B-A3B, mas não confirmei no cartão do modelo de 14B}. Em bf16, os pesos ocupam cerca de 28 GB. O treino usa adaptação de baixa ordem (LoRA) \inc{sem citação formal}{falta incluir a referência de Hu et al. (2022), que não foi consultada aqui}. Segundo a documentação da TRL \cite{trl}, a LoRA pode igualar o ajuste completo em aprendizado por reforço, com \textit{rank} entre 1 e 32.
+
+\subsection{Infraestrutura}
+
+O treino roda em uma GPU NVIDIA H100 de 80 GB \inc{com a biblioteca TRL}{\textit{GRPOTrainer} é o que a documentação consultada usa, mas ainda não testei a versão da biblioteca nem a geração com vLLM na mesma GPU}. \aviso{a disponibilidade da H100 ainda não está confirmada; a alternativa é uma RTX 4090 de 24 GB, que exigiria um modelo menor ou QLoRA}. \inc{Os 80 GB devem bastar para o Qwen3-14B com LoRA e oito amostras por questão}{estimativa minha, sem teste de memória}.
+
+\section{Metodologia}
+
+\subsection{Preparo e rotulagem}
+
+As questões são extraídas dos conjuntos prontos e, no caso de Unicamp e Fuvest 2027, dos PDFs oficiais, com gabarito. Questões anuladas são descartadas, e as versões da Fuvest com ordem diferente de questões e alternativas são tratadas separadamente. O filtro de área mantém só Linguagens e Humanas, por classificação automática com um modelo de linguagem e conferência manual de amostra.
+
+Cada questão recebe dois rótulos. O primeiro é o \textbf{tópico}, de uma taxonomia de 15 a 18 categorias (por exemplo, interpretação de texto, história do Brasil, geografia, filosofia e sociologia), com rótulo principal e secundário. O segundo é a \textbf{demanda cognitiva}: interpretação (a resposta está no texto da questão) ou conhecimento externo. \aviso{o procedimento de validação dos rótulos, como concordância entre dois anotadores em uma amostra, ainda precisa ser definido}.
+
+\subsection{Algoritmo}
+
+O treino usa o GRPO \cite{shao2024}. Para cada questão $q$, o modelo gera $G$ respostas $o_1,\dots,o_G$ com a política anterior $\pi_{\text{old}}$, cada uma recebe uma recompensa $r_i$, e a vantagem é normalizada dentro do grupo:
+\begin{equation}
+A_i = \frac{r_i - \text{média}(r_1,\dots,r_G)}{\text{desvio}(r_1,\dots,r_G)} .
+\end{equation}
+A política $\pi_\theta$ maximiza, na forma simplificada em nível de sequência,
+\begin{equation}
+\mathcal{J}(\theta) = \mathbb{E}\!\left[\frac{1}{G}\sum_{i=1}^{G}\min\!\Big(\rho_i A_i,\ \operatorname{clip}(\rho_i,1-\epsilon,1+\epsilon)A_i\Big) - \beta\, D_{\mathrm{KL}}\big(\pi_\theta \,\|\, \pi_{\text{ref}}\big)\right],
+\end{equation}
+com $\rho_i = \pi_\theta(o_i\mid q)/\pi_{\text{old}}(o_i\mid q)$. Questões em que todas as $G$ respostas acertam ou erram dão vantagem nula e não ensinam nada, então o conjunto de treino precisa ter questões de dificuldade média para o modelo.
+
+\subsection{Variantes de recompensa}
+
+A resposta final do modelo é a alternativa escolhida, extraída por um formato fixo. As quatro variantes são:
+\begin{alineas}
+  \item \textbf{A}: $r = 1$ se a alternativa coincide com o gabarito oficial, e $0$ caso contrário;
+  \item \textbf{B}: A mais um bônus se a resposta segue o formato pedido;
+  \item \textbf{C}: B menos uma penalidade para respostas muito longas;
+  \item \textbf{D}: C mais um bônus se o raciocínio está em português \inc{identificado por um detector de idioma}{o detector ainda não foi escolhido}.
+\end{alineas}
+\inc{Os pesos dos bônus e da penalidade serão calibrados na validação}{não tenho valores iniciais bem fundamentados}. As alternativas são embaralhadas a cada época, para evitar viés de posição.
+
+\subsection{Treino}
+
+O treino usa $G = 8$ amostras por questão, LoRA com \textit{rank} \inc{entre 1 e 32}{a faixa vem da documentação da TRL \cite{trl}; o valor final ainda será escolhido} e comprimento máximo de resposta de \inc{4.096 tokens}{valor do exemplo da TRL, não calibrado para o ENEM}. A parada antecipada usa a acurácia no ENEM 2020--2021. Cada variante de recompensa é treinada uma vez; \aviso{o número de sementes por variante depende do tempo disponível na H100, e o prazo do projeto é 27 de novembro de 2026}.
+
+\subsection{Linhas de base e avaliação}
+
+As linhas de base são o Qwen3-14B sem treino, com resposta única, com voto da maioria entre $k$ amostras (maj@$k$) e com pass@$k$. Todas as medidas usam pelo menos 8 amostras por questão. A métrica principal é a acurácia média. A diferença entre modelos é testada com \textit{bootstrap} pareado e teste de McNemar sobre as respostas por questão.
+
+\subsection{Análise}
+
+Os resultados são separados por tópico e por demanda cognitiva, com intervalos de confiança. Um experimento de transferência treina só com questões de interpretação e testa em tudo, e depois faz o inverso, para ver se o ganho vem de interpretar o texto ou de saber o conteúdo.
+
+\subsection{Ameaças à validade}
+
+Há quatro riscos principais. O primeiro é a contaminação: o Qwen3 pode ter visto o ENEM no pré-treino, o que justifica o teste com Unicamp e Fuvest 2027, posteriores ao lançamento do modelo. O segundo é o \textit{reward hacking}, em que o modelo aprende o formato e não o conteúdo. O terceiro é o viés de posição entre as alternativas, tratado com o embaralhamento. O quarto é o tamanho do teste limpo, que limita o poder estatístico.
+
+\bibliography{referencias}
+
+\end{document}
