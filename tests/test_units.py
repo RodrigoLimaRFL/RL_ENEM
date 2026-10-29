@@ -138,3 +138,26 @@ def test_bluex_area_rules():
 
 def test_ci_halfwidth():
     assert round(100 * ci_halfwidth(80), 1) == 11.0
+
+
+# Figuras -----------------------------------------------------------------------
+def test_apply_annotation_anchors_and_removal():
+    import pytest
+
+    from rl_enem.figures import FigureAnnotation, apply_annotation
+
+    stmt = "Intro.\nTexto 1\n0,0\n1860 1880 rótulos\nFonte.\n“Citação” fim."
+    ann = FigureAnnotation(
+        id="x", source="descricao_llm", reviewed=False,
+        remove=["0,0 1860 1880 rótulos"],
+        figures=[{"apos": "Texto 1", "descricao": "Gráfico X."},
+                 {"antes": "“Citação”", "descricao": "Descrição da imagem: foto."},
+                 {"descricao": "Capa."}],
+    )
+    out = apply_annotation(stmt, ann)
+    assert out.splitlines()[0] == "Descrição da imagem: Capa."
+    assert "Texto 1\nDescrição da imagem: Gráfico X." in out
+    assert "rótulos" not in out
+    assert out.index("foto.") < out.index("“Citação”")
+    with pytest.raises(ValueError):
+        apply_annotation(stmt, FigureAnnotation("x", "m", False, [{"apos": "inexistente", "descricao": "d"}]))

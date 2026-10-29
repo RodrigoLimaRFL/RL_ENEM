@@ -68,9 +68,11 @@ do 172; isso foi conferido em contexto (QUESTÕES, CARTÃO, Árabe, "fi", aspas)
   diferente (Q/Y, R/Z, S/W, T/X). Usamos a versão Q/Y. A prova é organizada em
   blocos por disciplina; L+H são as questões 1-7 (História), 27-38 (Português),
   39-41 (Sociologia), 49-55 (Geografia), 56-62 (Inglês) e 70-72 (Filosofia).
-  Esses rótulos estão em `annotations/areas/unicamp_2027.csv` como **rascunho
-  não revisado**. A questão 58 tem alternativas em imagem e fica de fora; 14
-  questões de L+H têm figura e precisam de descrição (ver README).
+  Esses rótulos estão em `annotations/areas/unicamp_2027.csv` (rascunho por
+  LLM, conferido pelo autor). A questão 58 tem alternativas em imagem e fica de
+  fora. Das 38 restantes, 14 têm figura (fotos, gráficos, mapas, um diagrama e
+  uma tabela); as descrições textuais estão em
+  `annotations/figuras/unicamp_2027.yaml`, aguardando revisão.
 * **Fuvest**: o site bloqueia downloads automatizados; os PDFs precisam ser
   baixados manualmente. A Fuvest também aplica quatro versões (V1-V4).
 

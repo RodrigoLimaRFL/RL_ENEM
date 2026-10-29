@@ -17,18 +17,19 @@ manualmente, conforme a proposta); sem o arquivo, ``area`` fica ``None``.
 from __future__ import annotations
 
 import csv
-import json
 import logging
 import re
+import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import pymupdf
 
 from ..download import Downloader
+from ..figures import FigureAnnotation, apply_annotation, load_annotations
 from ..pdf_text import Line, extract_lines, join_lines, page_drawings, page_images
 from ..schema import LETTERS, Question
-from ..text import figure_block, normalize_ws
+from ..text import normalize_ws
 
 log = logging.getLogger(__name__)
 
@@ -208,31 +209,6 @@ def _images_for(doc: pymupdf.Document, lines: list[Line]) -> list[tuple[int, pym
     return found
 
 
-class FigureDescriptions(dict):
-    """{id: [descrição, ...]} lido de ``annotations/figuras/<exame>_<ano>.jsonl``.
-
-    Cada linha: ``{"id": ..., "descricoes": [...], "fonte": "legendagem_automatica" | "manual"}``.
-    As figuras a descrever são exportadas pelo build em ``data/interim/figures/``.
-    """
-
-    def __init__(self, data: dict[str, list[str]], source: str | None):
-        super().__init__(data)
-        self.source = source
-
-    @classmethod
-    def load(cls, path: Path) -> "FigureDescriptions":
-        if not path.exists():
-            return cls({}, None)
-        data, sources = {}, set()
-        with path.open(encoding="utf-8") as f:
-            for line in f:
-                if line.strip():
-                    r = json.loads(line)
-                    data[r["id"]] = list(r["descricoes"])
-                    sources.add(r.get("fonte", "manual"))
-        return cls(data, "+".join(sorted(sources)) or None)
-
-
 def load_areas(path: Path) -> dict[str, dict]:
     if not path.exists():
         return {}
@@ -248,10 +224,13 @@ def parse_exam(
     edition: str,
     areas: dict[str, dict],
     figures_dir: Path | None = None,
-    descriptions: "FigureDescriptions | None" = None,
+    figure_notes: dict[str, FigureAnnotation] | None = None,
 ) -> tuple[list[Question], list[str]]:
-    descriptions = descriptions or FigureDescriptions({}, None)
+    figure_notes = figure_notes or {}
     doc = pymupdf.open(pdf_path)
+    if figures_dir is not None:  # recomeça do zero para não sobrarem recortes antigos
+        shutil.rmtree(figures_dir, ignore_errors=True)
+        figures_dir.mkdir(parents=True)
     raw = split_questions(extract_lines(doc), layout)
     shared: dict[int, list[Line]] = {}
     for q in raw:
@@ -278,13 +257,12 @@ def parse_exam(
         answer = key[q.number]
         imgs = _images_for(doc, pre + [q.header] + q.lines)
         if figures_dir is not None:
-            figures_dir.mkdir(parents=True, exist_ok=True)
             for k, (page, rect) in enumerate(imgs):
                 doc[page].get_pixmap(clip=rect, dpi=150).save(figures_dir / f"{qid}_{k}.png")
         lab = areas.get(qid, {})
-        descs = descriptions.get(qid, [])
-        if descs:
-            statement = normalize_ws("\n".join(figure_block(d) for d in descs) + "\n\n" + statement)
+        note = figure_notes.get(qid)
+        if note is not None:
+            statement = apply_annotation(statement, note)
         out.append(
             Question(
                 id=qid,
@@ -301,8 +279,12 @@ def parse_exam(
                 subjects=[s for s in (lab.get("disciplinas") or "").split(";") if s],
                 foreign_language="ingles" if "ingles" in (lab.get("disciplinas") or "") else None,
                 has_figure=bool(imgs),
-                figure_description_source=descriptions.source if descs else None,
-                meta={"n_images": len(imgs), "area_revisada": lab.get("revisado") == "sim"},
+                figure_description_source=note.source if note else None,
+                meta={
+                    "n_images": len(imgs),
+                    "area_revisada": lab.get("revisado") == "sim",
+                    "descricao_revisada": note.reviewed if note else None,
+                },
             )
         )
     return out, errors
@@ -318,8 +300,8 @@ def load_unicamp(dl: Downloader, years: range, annotations: Path, interim: Path)
         gab = dl.fetch(gab_url, f"unicamp/{year}/{gab_url.rsplit('/', 1)[1]}")
         key = parse_answer_key_pairs("\n".join(p.get_text() for p in pymupdf.open(gab)))
         areas = load_areas(annotations / "areas" / f"unicamp_{year}.csv")
-        descs = FigureDescriptions.load(annotations / "figuras" / f"unicamp_{year}.jsonl")
-        qs, errors = parse_exam(prova, key, UNICAMP, year, "Q_Y", areas, interim / "figures" / f"unicamp_{year}", descs)
+        notes = load_annotations(annotations / "figuras" / f"unicamp_{year}.yaml")
+        qs, errors = parse_exam(prova, key, UNICAMP, year, "Q_Y", areas, interim / "figures" / f"unicamp_{year}", notes)
         for e in errors:
             log.warning("Unicamp %d: %s", year, e)
         log.info("Unicamp %d: %d questões extraídas, %d erros", year, len(qs), len(errors))
@@ -347,8 +329,8 @@ def load_fuvest(dl: Downloader, years: range, annotations: Path, interim: Path) 
             log.warning("Fuvest %d: gabarito ausente; pulando", year)
             continue
         areas = load_areas(annotations / "areas" / f"fuvest_{year}.csv")
-        descs = FigureDescriptions.load(annotations / "figuras" / f"fuvest_{year}.jsonl")
-        qs, errors = parse_exam(prova, key, FUVEST, year, "V1", areas, interim / "figures" / f"fuvest_{year}", descs)
+        notes = load_annotations(annotations / "figuras" / f"fuvest_{year}.yaml")
+        qs, errors = parse_exam(prova, key, FUVEST, year, "V1", areas, interim / "figures" / f"fuvest_{year}", notes)
         for e in errors:
             log.warning("Fuvest %d: %s", year, e)
         if not qs:
