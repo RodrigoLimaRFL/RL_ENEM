@@ -161,3 +161,59 @@ def test_apply_annotation_anchors_and_removal():
     assert out.index("foto.") < out.index("“Citação”")
     with pytest.raises(ValueError):
         apply_annotation(stmt, FigureAnnotation("x", "m", False, [{"apos": "inexistente", "descricao": "d"}]))
+
+
+def test_dump_entries_round_trips_and_keeps_header():
+    import yaml
+
+    from rl_enem.figures import clean_entry, dump_entries
+
+    entries = [
+        {"id": "x_q2", "fonte": "descricao_llm", "revisado": "sim", "observacao": "valor # incerto: 3",
+         "remover": ["curto", "longo " * 30],
+         "figuras": [{"apos": "Texto 1: “aspas”", "descricao": "Descrição do gráfico: " + "palavra " * 40},
+                     {"descricao": "Descrição da tabela:\nA; 1\nB; 2"}]},
+        {"id": "x_q1", "revisado": "nao", "figuras": [{"antes": "- hífen", "descricao": "Foto."}]},
+    ]
+    text = dump_entries(entries, "# cabeçalho")
+    assert text.startswith("# cabeçalho\n\n- id: x_q2")
+    assert "descricao: |-" in text and max(map(len, text.splitlines())) < 200
+    assert yaml.safe_load(text) == [clean_entry(e) for e in entries]
+
+
+def test_merge_overlapping_crops():
+    import pymupdf
+
+    from rl_enem.sources.vestibular import _merge_overlapping
+
+    R = pymupdf.Rect
+    found = [(0, R(0, 0, 10, 10)), (0, R(50, 50, 60, 60)), (0, R(5, 5, 55, 55)), (1, R(0, 0, 10, 10))]
+    out = _merge_overlapping(found)
+    assert [(p, tuple(r)) for p, r in out] == [(0, (0, 0, 60, 60)), (1, (0, 0, 10, 10))]
+
+
+def test_review_store_validates_before_saving(tmp_path):
+    import json
+
+    import pytest
+
+    from rl_enem.figures import load_entries
+    from rl_enem.review import Store
+
+    fig = tmp_path / "data" / "interim" / "figures" / "teste_2027"
+    fig.mkdir(parents=True)
+    (fig / "questoes.json").write_text(json.dumps({"pdf": "x.pdf", "page_sizes": {"0": [1, 1]}, "questions": [
+        {"id": "teste2027_q001", "number": 1, "statement": "Texto 1\nPergunta?", "alternatives": ["a", "b"],
+         "answer": "A", "images": [{"file": "teste2027_q001_0.png", "page": 0, "rect": [0, 0, 1, 1]}]}]}))
+    store = Store(tmp_path)
+    good = {"id": "teste2027_q001", "fonte": "descricao_llm", "revisado": "sim",
+            "figuras": [{"apos": "Texto 1", "descricao": "Foto."}]}
+    with pytest.raises(ValueError):
+        store.save("teste_2027", {**good, "figuras": [{"apos": "nada", "descricao": "Foto."}]}, good["id"])
+    assert not store.yaml_path("teste_2027").exists()
+    store.save("teste_2027", good, good["id"])
+    assert load_entries(store.yaml_path("teste_2027"))[0]["revisado"] == "sim"
+    assert store.preview("teste_2027", good) == "Texto 1\nDescrição da imagem: Foto.\n\nPergunta?"
+    assert store.exams()[0] == {"key": "teste_2027", "total": 1, "annotated": 1, "reviewed": 1}
+    store.save("teste_2027", None, good["id"])
+    assert load_entries(store.yaml_path("teste_2027")) == []

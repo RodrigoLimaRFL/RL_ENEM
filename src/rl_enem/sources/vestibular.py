@@ -17,6 +17,7 @@ manualmente, conforme a proposta); sem o arquivo, ``area`` fica ``None``.
 from __future__ import annotations
 
 import csv
+import json
 import logging
 import re
 import shutil
@@ -206,7 +207,25 @@ def _images_for(doc: pymupdf.Document, lines: list[Line]) -> list[tuple[int, pym
             for r in vec[1:]:
                 box |= r
             found.append((page, box))
-    return found
+    return _merge_overlapping(found)
+
+
+def _merge_overlapping(found: list[tuple[int, pymupdf.Rect]]) -> list[tuple[int, pymupdf.Rect]]:
+    """Une recortes que se sobrepõem (pedaços raster de um mesmo gráfico vetorial)."""
+    out: list[tuple[int, pymupdf.Rect]] = []
+    for page, r in found:
+        r = pymupdf.Rect(r)
+        merged = True
+        while merged:
+            merged = False
+            for k, (p2, r2) in enumerate(out):
+                if p2 == page and r.intersects(r2):
+                    r |= r2
+                    del out[k]
+                    merged = True
+                    break
+        out.append((page, r))
+    return out
 
 
 def load_areas(path: Path) -> dict[str, dict]:
@@ -241,6 +260,7 @@ def parse_exam(
         elif q.preamble:
             shared.setdefault(q.number, []).extend(q.preamble)
     out, errors = [], []
+    review = []  # questões com figura, antes da anotação (lidas por rl_enem.review)
     for q in raw:
         qid = f"{layout.exam.lower()}{year}_q{q.number:03d}"
         parts = _parts(q, layout)
@@ -256,9 +276,15 @@ def parse_exam(
             continue
         answer = key[q.number]
         imgs = _images_for(doc, pre + [q.header] + q.lines)
-        if figures_dir is not None:
+        if figures_dir is not None and imgs:
             for k, (page, rect) in enumerate(imgs):
                 doc[page].get_pixmap(clip=rect, dpi=150).save(figures_dir / f"{qid}_{k}.png")
+            review.append({
+                "id": qid, "number": q.number, "statement": statement, "alternatives": alts,
+                "answer": answer,
+                "images": [{"file": f"{qid}_{k}.png", "page": page, "rect": list(rect)}
+                           for k, (page, rect) in enumerate(imgs)],
+            })
         lab = areas.get(qid, {})
         note = figure_notes.get(qid)
         if note is not None:
@@ -287,6 +313,13 @@ def parse_exam(
                 },
             )
         )
+    if figures_dir is not None:
+        pages = sorted({im["page"] for r in review for im in r["images"]})
+        (figures_dir / "questoes.json").write_text(json.dumps({
+            "pdf": str(Path(pdf_path).resolve()),
+            "page_sizes": {p: [doc[p].rect.width, doc[p].rect.height] for p in pages},
+            "questions": review,
+        }, ensure_ascii=False, indent=1), encoding="utf-8")
     return out, errors
 
 

@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revisão de figuras</title>
+<style>
+:root {
+  --bg: #f6f6f4; --panel: #fff; --text: #1d1d1b; --muted: #6b6b66; --line: #dddcd6;
+  --accent: #2459c9; --ok: #1f7a3d; --warn: #a76100; --err: #b3261e; --hl: #fff3c4; --hl-line: #e6c34d;
+  --input: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #161615; --panel: #1f1f1d; --text: #e9e8e4; --muted: #9a9993; --line: #34332f;
+    --accent: #7ea6ff; --ok: #5cc584; --warn: #e3a547; --err: #ff8a80; --hl: #3a3218; --hl-line: #8a7426;
+    --input: #262624;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, sans-serif; height: 100vh; display: flex; flex-direction: column; }
+header { display: flex; gap: 12px; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
+header h1 { font-size: 15px; margin: 0 8px 0 0; }
+select, input[type=text], textarea, button { font: inherit; color: var(--text); }
+select, input[type=text], textarea { background: var(--input); border: 1px solid var(--line); border-radius: 5px; padding: 4px 6px; }
+textarea { width: 100%; resize: vertical; }
+button { background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 4px 10px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.small { padding: 1px 7px; font-size: 12px; }
+button.danger { color: var(--err); }
+.progress { color: var(--muted); margin-left: auto; }
+main { flex: 1; display: grid; grid-template-columns: 190px minmax(0, 1fr) minmax(0, 1fr); min-height: 0; }
+nav { border-right: 1px solid var(--line); overflow: auto; background: var(--panel); }
+nav .item { padding: 5px 10px; cursor: pointer; display: flex; gap: 6px; align-items: center; border-left: 3px solid transparent; }
+nav .item:hover { background: var(--bg); }
+nav .item.sel { border-left-color: var(--accent); background: var(--bg); font-weight: 600; }
+nav .tag { font-size: 11px; color: var(--muted); margin-left: auto; }
+.dot { width: 9px; height: 9px; border-radius: 50%; flex: none; border: 1.5px solid var(--muted); }
+.dot.ok { background: var(--ok); border-color: var(--ok); }
+.dot.draft { background: var(--warn); border-color: var(--warn); }
+section { overflow: auto; padding: 12px 16px; min-width: 0; }
+section + section { border-left: 1px solid var(--line); }
+h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 16px 0 6px; }
+h2:first-child { margin-top: 0; }
+.fig { margin-bottom: 14px; }
+.fig img { max-width: 100%; border: 1px solid var(--line); background: #fff; cursor: zoom-in; display: block; }
+.fig .cap { font-size: 12px; color: var(--muted); display: flex; gap: 8px; align-items: center; margin-top: 3px; }
+.pagewrap { position: relative; display: inline-block; max-width: 100%; margin-top: 6px; }
+.pagewrap img { cursor: default; }
+.pagewrap .box { position: absolute; border: 2px solid #e5484d; background: rgba(229, 72, 77, .08); pointer-events: none; }
+.card { border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px; margin-bottom: 10px; background: var(--panel); }
+.row { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; flex-wrap: wrap; }
+.row input[type=text] { flex: 1; min-width: 120px; }
+.row label { color: var(--muted); font-size: 12px; }
+.statusbar { position: sticky; bottom: 0; background: var(--bg); padding: 8px 0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; border-top: 1px solid var(--line); margin-top: 10px; }
+.msg { font-size: 13px; }
+.msg.err { color: var(--err); }
+.msg.ok { color: var(--ok); }
+.msg.warn { color: var(--warn); }
+.stmt { white-space: pre-wrap; background: var(--panel); border: 1px solid var(--line); border-radius: 7px; padding: 10px 12px; font-size: 13.5px; }
+.stmt .desc { background: var(--hl); border-left: 3px solid var(--hl-line); display: block; padding: 2px 6px; margin: 2px 0; }
+.alts { margin: 8px 0 0; padding-left: 0; list-style: none; }
+.alts li { margin: 3px 0; }
+.alts li.ans { font-weight: 600; color: var(--ok); }
+.tabs { display: flex; gap: 4px; margin-bottom: 6px; }
+.tabs button.on { border-color: var(--accent); color: var(--accent); }
+.hint { color: var(--muted); font-size: 12px; }
+.empty { color: var(--muted); padding: 40px; text-align: center; }
+#zoom { position: fixed; inset: 0; background: rgba(0,0,0,.8); display: none; overflow: auto; z-index: 10; cursor: zoom-out; padding: 20px; }
+#zoom img { display: block; margin: auto; background: #fff; max-width: none; }
+kbd { border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; font-size: 11px; background: var(--panel); }
+@media (max-width: 900px) {
+  main { grid-template-columns: 1fr; overflow: auto; }
+  nav { max-height: 180px; border-right: 0; border-bottom: 1px solid var(--line); }
+  section + section { border-left: 0; border-top: 1px solid var(--line); }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Revisão de figuras</h1>
+  <select id="exam"></select>
+  <select id="filter">
+    <option value="lh">Linguagens e Humanas</option>
+    <option value="pending">Pendentes de revisão</option>
+    <option value="all">Todas com figura</option>
+  </select>
+  <span class="hint"><kbd>Ctrl</kbd>+<kbd>S</kbd> salvar · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> salvar como revisada e ir à próxima · <kbd>Alt</kbd>+<kbd>↑↓</kbd> navegar</span>
+  <span class="progress" id="progress"></span>
+</header>
+<main>
+  <nav id="list"></nav>
+  <section id="figs"><div class="empty">Escolha uma questão.</div></section>
+  <section id="edit"></section>
+</main>
+<div id="zoom"><img alt=""></div>
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const h = (tag, attrs = {}, ...kids) => {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "class") el.className = v;
+    else if (v === true) el.setAttribute(k, "");
+    else if (v !== false && v != null) el.setAttribute(k, v);
+  }
+  for (const kid of kids.flat()) if (kid != null) el.append(kid);
+  return el;
+};
+const api = async (path, body) => {
+  const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || r.statusText);
+  return data;
+};
+
+const S = { exams: [], key: null, qs: [], cur: null, draft: null, dirty: false, view: "preview", showPage: {} };
+
+function newEntry(q) {
+  return { id: q.id, fonte: "descricao_manual", revisado: "nao", observacao: "", remover: [],
+           figuras: q.images.map(() => ({ descricao: "" })) };
+}
+const clone = (o) => JSON.parse(JSON.stringify(o));
+const visible = () => S.qs.filter((q) => {
+  const f = $("#filter").value;
+  if (f === "all") return true;
+  if (f === "pending") return (q.lh || q.entry) && !(q.entry && q.entry.revisado === "sim");
+  return q.lh || q.entry;
+});
+
+async function loadExams() {
+  S.exams = await api("/api/exams");
+  const sel = $("#exam");
+  const prev = sel.value;
+  sel.replaceChildren(...S.exams.map((e) => h("option", { value: e.key }, e.key.replace("_", " "))));
+  if (prev && S.exams.some((e) => e.key === prev)) sel.value = prev;
+  else sel.value = (S.exams.find((e) => e.reviewed < e.total) || S.exams[0] || {}).key || "";
+  const e = S.exams.find((e) => e.key === sel.value);
+  $("#progress").textContent = e ? `${e.reviewed}/${e.total} revisadas · ${e.annotated} anotadas` : "";
+}
+
+async function loadExam(key, keepId) {
+  S.key = key;
+  S.qs = await api(`/api/exam/${key}`);
+  renderList();
+  const vis = visible();
+  const target = vis.find((q) => q.id === keepId) || vis[0];
+  if (target) select(target.id, true); else { S.cur = null; $("#figs").replaceChildren(h("div", { class: "empty" }, "Nada aqui.")); $("#edit").replaceChildren(); }
+}
+
+function status(q) {
+  if (!q.entry) return "none";
+  return q.entry.revisado === "sim" ? "ok" : "draft";
+}
+
+function renderList() {
+  $("#list").replaceChildren(...visible().map((q) =>
+    h("div", { class: "item" + (S.cur && S.cur.id === q.id ? " sel" : ""), onclick: () => select(q.id), title: q.subjects || "sem área" },
+      h("span", { class: "dot " + status(q) }),
+      `Q${q.number}`,
+      h("span", { class: "tag" }, (q.subjects || q.area || "—").split(";")[0]))));
+}
+
+function confirmDiscard() {
+  return !S.dirty || confirm("Há alterações não salvas nesta questão. Descartar?");
+}
+
+function select(id, force) {
+  if (!force && !confirmDiscard()) return;
+  S.cur = S.qs.find((q) => q.id === id);
+  S.draft = S.cur.entry ? { observacao: "", remover: [], figuras: [], ...clone(S.cur.entry) } : null;
+  S.dirty = false;
+  renderList();
+  renderFigs();
+  renderEdit();
+  if (S.draft) preview();
+}
+
+function renderFigs() {
+  const q = S.cur;
+  const figs = q.images.map((im, k) => {
+    const [pw, ph] = q.page_sizes[String(im.page)];
+    const [x0, y0, x1, y1] = im.rect;
+    const showing = S.showPage[q.id + k];
+    const page = showing ? h("div", { class: "pagewrap" },
+      h("img", { src: `/page/${S.key}/x.png?p=${im.page}`, alt: `página ${im.page + 1}` }),
+      h("div", { class: "box", style: `left:${100 * x0 / pw}%;top:${100 * y0 / ph}%;width:${100 * (x1 - x0) / pw}%;height:${100 * (y1 - y0) / ph}%` })) : null;
+    return h("div", { class: "fig" },
+      h("img", { src: `/fig/${S.key}/${im.file}`, alt: `figura ${k + 1}`, onclick: (ev) => zoom(ev.target.src) }),
+      h("div", { class: "cap" }, `Figura ${k + 1} · página ${im.page + 1}`,
+        h("button", { class: "small", onclick: () => { S.showPage[q.id + k] = !showing; renderFigs(); } }, showing ? "ocultar página" : "ver na página")),
+      page);
+  });
+  $("#figs").replaceChildren(
+    h("h2", {}, `${q.id} · ${q.subjects || q.area || "sem área"}`),
+    ...figs,
+    h("p", { class: "hint" }, "Recortes automáticos: se faltar parte da figura, use “ver na página”."));
+}
+
+function zoom(src) {
+  const z = $("#zoom");
+  $("img", z).src = src;
+  z.style.display = "block";
+}
+$("#zoom").onclick = () => { $("#zoom").style.display = "none"; };
+
+function touch() {
+  S.dirty = true;
+  $("#savestate").textContent = "alterações não salvas";
+  $("#savestate").className = "msg warn";
+  schedulePreview();
+}
+
+function selectionText() {
+  return (window.getSelection().toString() || "").trim();
+}
+
+function anchorKind(f) { return "apos" in f ? "apos" : "antes" in f ? "antes" : "inicio"; }
+
+function renderEdit() {
+  const q = S.cur, d = S.draft, ed = $("#edit");
+  if (!d) {
+    ed.replaceChildren(
+      h("h2", {}, "Anotação"),
+      h("p", {}, "Esta questão ainda não tem anotação. Sem descrição, ela fica fora do dataset."),
+      h("button", { class: "primary", onclick: () => { S.draft = newEntry(q); renderEdit(); touch(); } }, "Criar anotação"),
+      h("h2", {}, "Enunciado extraído"), h("div", { class: "stmt" }, q.statement), altsList(q));
+    return;
+  }
+  const field = (obj, k) => (ev) => { obj[k] = ev.target.value; touch(); };
+  const figCards = d.figuras.map((f, i) => {
+    const kind = anchorKind(f);
+    const setKind = (ev) => {
+      const val = (f.apos ?? f.antes ?? "");
+      delete f.apos; delete f.antes;
+      if (ev.target.value !== "inicio") f[ev.target.value] = val;
+      renderEdit(); touch();
+    };
+    return h("div", { class: "card" },
+      h("div", { class: "row" },
+        h("strong", {}, `Figura ${i + 1}`),
+        h("select", { onchange: setKind },
+          h("option", { value: "inicio", selected: kind === "inicio" }, "no início do enunciado"),
+          h("option", { value: "apos", selected: kind === "apos" }, "depois da linha que contém"),
+          h("option", { value: "antes", selected: kind === "antes" }, "imediatamente antes de")),
+        h("span", { style: "margin-left:auto" }),
+        h("button", { class: "small", disabled: i === 0, title: "subir", onclick: () => { d.figuras.splice(i - 1, 0, d.figuras.splice(i, 1)[0]); renderEdit(); touch(); } }, "↑"),
+        h("button", { class: "small", disabled: i === d.figuras.length - 1, title: "descer", onclick: () => { d.figuras.splice(i + 1, 0, d.figuras.splice(i, 1)[0]); renderEdit(); touch(); } }, "↓"),
+        h("button", { class: "small danger", onclick: () => { d.figuras.splice(i, 1); renderEdit(); touch(); } }, "remover")),
+      kind === "inicio" ? null : h("div", { class: "row" },
+        h("input", { type: "text", value: f[kind], placeholder: "trecho do enunciado", oninput: field(f, kind) }),
+        h("button", { class: "small", title: "usar o texto selecionado no enunciado extraído", onclick: () => { const t = selectionText(); if (t) { f[kind] = t; renderEdit(); touch(); } } }, "← seleção")),
+      h("textarea", { rows: Math.max(4, Math.ceil((f.descricao || "").length / 70) + 1), oninput: field(f, "descricao") }, f.descricao || ""));
+  });
+  const removeRows = d.remover.map((r, i) => h("div", { class: "row" },
+    h("textarea", { rows: Math.max(1, Math.ceil(r.length / 80)), style: "flex:1", oninput: (ev) => { d.remover[i] = ev.target.value; touch(); } }, r),
+    h("button", { class: "small danger", onclick: () => { d.remover.splice(i, 1); renderEdit(); touch(); } }, "×")));
+
+  ed.replaceChildren(
+    h("h2", {}, "Anotação"),
+    h("div", { class: "row" },
+      h("label", {}, h("input", { type: "checkbox", checked: d.revisado === "sim", onchange: (ev) => { d.revisado = ev.target.checked ? "sim" : "nao"; touch(); } }), " revisada"),
+      h("label", {}, "fonte"),
+      h("input", { type: "text", value: d.fonte, style: "max-width:180px", oninput: field(d, "fonte") })),
+    ...figCards,
+    h("button", { class: "small", onclick: () => { d.figuras.push({ descricao: "" }); renderEdit(); touch(); } }, "+ figura"),
+    h("h2", {}, "Trechos a remover do enunciado"),
+    h("p", { class: "hint" }, "Ex.: rótulos de gráfico extraídos como texto solto. Selecione no enunciado extraído e clique em “+ da seleção”."),
+    ...removeRows,
+    h("div", { class: "row" },
+      h("button", { class: "small", onclick: () => { d.remover.push(""); renderEdit(); } }, "+ trecho"),
+      h("button", { class: "small", onclick: () => { const t = selectionText(); if (t) { d.remover.push(t); renderEdit(); touch(); } } }, "+ da seleção")),
+    h("h2", {}, "Observação"),
+    h("textarea", { rows: 2, placeholder: "notas da revisão (não entram no dataset)", oninput: field(d, "observacao") }, d.observacao || ""),
+    h("h2", {}, "Enunciado"),
+    h("div", { class: "tabs" },
+      h("button", { class: S.view === "preview" ? "on" : "", onclick: () => { S.view = "preview"; renderEdit(); preview(); } }, "como entra no dataset"),
+      h("button", { class: S.view === "raw" ? "on" : "", onclick: () => { S.view = "raw"; renderEdit(); } }, "extraído do PDF")),
+    S.view === "raw" ? h("div", { class: "stmt", id: "raw" }, q.statement) : h("div", { class: "stmt", id: "preview" }, "…"),
+    altsList(q),
+    h("div", { class: "statusbar" },
+      h("button", { class: "primary", onclick: () => save(false) }, "Salvar"),
+      h("button", { onclick: () => save(true) }, "Revisada → próxima"),
+      h("button", { onclick: () => { if (confirmDiscard()) select(q.id, true); } }, "Descartar alterações"),
+      q.entry ? h("button", { class: "danger", onclick: del }, "Excluir anotação") : null,
+      h("span", { id: "savestate", class: "msg" + (S.dirty ? " warn" : "") }, S.dirty ? "alterações não salvas" : "")),
+  );
+}
+
+function altsList(q) {
+  return h("ol", { class: "alts" }, q.alternatives.map((a, i) => {
+    const L = "ABCDE"[i];
+    return h("li", { class: q.answer === L ? "ans" : "" }, `${L.toLowerCase()}) ${a}`);
+  }));
+}
+
+let previewTimer = null;
+function schedulePreview() { clearTimeout(previewTimer); previewTimer = setTimeout(preview, 350); }
+
+function renderStatement(el, text) {
+  el.replaceChildren(...text.split("\n").map((line, i, arr) => {
+    const nl = i < arr.length - 1 ? "\n" : "";
+    return /^Descri[cç][aã]o\b/i.test(line) ? h("span", { class: "desc" }, line) : line + nl;
+  }));
+}
+
+async function preview() {
+  const el = $("#preview");
+  if (!el || !S.draft) return;
+  try {
+    const r = await api("/api/preview", { key: S.key, entry: S.draft });
+    renderStatement(el, r.statement);
+    if (!S.dirty) $("#savestate").textContent = "";
+  } catch (e) {
+    el.textContent = "Não foi possível montar o enunciado: " + e.message;
+    $("#savestate").textContent = e.message;
+    $("#savestate").className = "msg err";
+  }
+}
+
+async function save(reviewedAndNext) {
+  if (!S.draft) return;
+  if (reviewedAndNext) S.draft.revisado = "sim";
+  try {
+    await api("/api/save", { key: S.key, entry: S.draft });
+  } catch (e) {
+    $("#savestate").textContent = "Não salvo: " + e.message;
+    $("#savestate").className = "msg err";
+    return;
+  }
+  S.dirty = false;
+  const id = S.cur.id;
+  const order = visible().map((q) => q.id);
+  await loadExams();
+  S.qs = await api(`/api/exam/${S.key}`);
+  let next = id;
+  if (reviewedAndNext) {
+    const vis = visible().map((q) => q.id);
+    const after = order.slice(order.indexOf(id) + 1).find((x) => vis.includes(x));
+    next = after || vis[0] || id;
+  }
+  select(next, true);
+  if (next === id) { $("#savestate").textContent = "salvo"; $("#savestate").className = "msg ok"; }
+}
+
+async function del() {
+  if (!confirm(`Excluir a anotação de ${S.cur.id}? A questão ficará fora do dataset.`)) return;
+  await api("/api/delete", { key: S.key, id: S.cur.id });
+  S.dirty = false;
+  await loadExams();
+  await loadExam(S.key, S.cur.id);
+}
+
+function move(delta) {
+  const vis = visible();
+  const i = vis.findIndex((q) => S.cur && q.id === S.cur.id);
+  const t = vis[i + delta];
+  if (t) select(t.id);
+}
+
+document.addEventListener("keydown", (ev) => {
+  if ((ev.ctrlKey || ev.metaKey) && ev.key === "s") { ev.preventDefault(); save(false); }
+  else if ((ev.ctrlKey || ev.metaKey) && ev.key === "Enter") { ev.preventDefault(); save(true); }
+  else if (ev.altKey && ev.key === "ArrowDown") { ev.preventDefault(); move(1); }
+  else if (ev.altKey && ev.key === "ArrowUp") { ev.preventDefault(); move(-1); }
+  else if (ev.key === "Escape") $("#zoom").style.display = "none";
+});
+window.addEventListener("beforeunload", (ev) => { if (S.dirty) { ev.preventDefault(); ev.returnValue = ""; } });
+$("#exam").onchange = (ev) => { if (confirmDiscard()) { S.dirty = false; loadExams(); loadExam(ev.target.value); } else ev.target.value = S.key; };
+$("#filter").onchange = () => { renderList(); if (S.cur && !visible().some((q) => q.id === S.cur.id)) { const v = visible()[0]; if (v) select(v.id); } };
+
+(async () => {
+  await loadExams();
+  if (S.exams.length) await loadExam($("#exam").value);
+})();
+</script>
+</body>
+</html>

@@ -14,9 +14,9 @@
     - descricao: >-
         Descrição da imagem: Fotografia de uma página de documento manuscrito
         antigo, em papel amarelado, com linhas de escrita cursiva à direita.
-        Sobre o papel, à esquerda, está presa uma pequena bolsa escura de
-        tecido ou couro, amarrada na parte de cima, de onde sai uma tira longa
-        e dobrada que sobe até a borda superior do documento.
+        Sobre o papel, à esquerda, está presa uma pequena bolsa escura de tecido
+        ou couro, amarrada na parte de cima, de onde sai uma tira longa e
+        dobrada que sobe até a borda superior do documento.
 
 - id: unicamp2027_q007
   fonte: descricao_llm
@@ -37,26 +37,28 @@
     - apos: "Texto 1"
       descricao: >-
         Descrição da imagem: Captura de tela de um vídeo. No alto, o texto:
-        “Quando o óbvio precisa ser escancarado”. Um homem negro, sem camisa,
-        de boné, bermuda preta e luvas vermelhas, aparece de costas em uma rua
+        “Quando o óbvio precisa ser escancarado”. Um homem negro, sem camisa, de
+        boné, bermuda preta e luvas vermelhas, aparece de costas em uma rua
         cheia de gente durante o carnaval; nas suas costas está escrito, em
         letras brancas: “Não mate sua mina”. (Print de tela do vídeo postado no
         Instagram pelo perfil @MidiaNinja.)
     - apos: "Texto 2"
       descricao: >-
-        Descrição da imagem: Ilustração colorida. No alto, em uma faixa
-        amarela, o título: “‘Fantasia’ nota: 10”. Abaixo, um homem negro visto
-        de costas, de boné, bermuda preta, tênis brancos e antebraços vermelhos,
-        com os braços levantados e a frase “Não mate sua mina” escrita nas
-        costas, caminha sobre um tapete vermelho, cercado de confetes e
-        serpentinas. Assinatura: Pxeira. (Imagem de Daniel Pxeira postada no
-        Instagram em seu perfil @danielpxeira.)
+        Descrição da imagem: Ilustração colorida. No alto, em uma faixa amarela,
+        o título: “‘Fantasia’ nota: 10”. Abaixo, um homem negro visto de costas,
+        de boné, bermuda preta, tênis brancos e antebraços vermelhos, com os
+        braços levantados e a frase “Não mate sua mina” escrita nas costas,
+        caminha sobre um tapete vermelho, cercado de confetes e serpentinas.
+        Assinatura: Pxeira. (Imagem de Daniel Pxeira postada no Instagram em seu
+        perfil @danielpxeira.)
 
 - id: unicamp2027_q039
   fonte: descricao_llm
   revisado: nao
   remover:
-    - "0,0 1860 1880 1900 1920 1940 1960 1980 2000 2020 2040 pardos brancos pretos"
+    - >-
+      0,0 1860 1880 1900 1920 1940 1960 1980 2000 2020 2040 pardos brancos
+      pretos
   figuras:
     - apos: "Texto 1"
       descricao: >-
@@ -80,8 +82,8 @@
       descricao: >-
         Descrição do diagrama: Duas elipses que se sobrepõem parcialmente. Acima
         delas, uma linha tracejada horizontal, cortada por uma linha tracejada
-        diagonal, separa os rótulos “ciências”, à esquerda, e “negacionismos”,
-        à direita. Dentro da elipse da esquerda está escrito “controvérsias” e,
+        diagonal, separa os rótulos “ciências”, à esquerda, e “negacionismos”, à
+        direita. Dentro da elipse da esquerda está escrito “controvérsias” e,
         dentro da elipse da direita, “falsas controvérsias”. A região de
         interseção entre as duas elipses está pintada de cinza.
 
@@ -91,28 +93,29 @@
   figuras:
     - apos: "Produção de etanol por matéria-prima no estado de Mato Grosso"
       descricao: >-
-        Descrição do gráfico: Gráfico de barras com a participação percentual
-        da cana-de-açúcar (barras escuras) e do milho (barras claras) na
-        produção de etanol, ano a ano, com eixo vertical de 0 a 100%. Valores
-        aproximados: 2017, cana 94% e milho 6%; 2018, cana 91% e milho 9%;
-        2019, cana 85% e milho 15%; 2020, cana 74% e milho 26%; 2021, cana 62%
-        e milho 38%; 2022, cana 60% e milho 40%; 2023, cana 56% e milho 44%;
-        2024, cana 52% e milho 48%.
+        Descrição do gráfico: Gráfico de barras com a participação percentual da
+        cana-de-açúcar (barras escuras) e do milho (barras claras) na produção
+        de etanol, ano a ano, com eixo vertical de 0 a 100%. Valores
+        aproximados: 2017, cana 94% e milho 6%; 2018, cana 91% e milho 9%; 2019,
+        cana 85% e milho 15%; 2020, cana 74% e milho 26%; 2021, cana 62% e milho
+        38%; 2022, cana 60% e milho 40%; 2023, cana 56% e milho 44%; 2024, cana
+        52% e milho 48%.
 
 - id: unicamp2027_q052
   fonte: descricao_llm
   revisado: nao
-  # O texto da tabela sai da extração com as colunas fora de ordem; a
-  # transcrição abaixo o substitui.
+  observacao: >-
+    O texto da tabela sai da extração com as colunas fora de ordem; a
+    transcrição o substitui.
   remover:
     - >-
       Taxa de População População Município Crescimento em 2010 em 2022 (%)
       Senador Canedo (GO) 84.443 155.635 84.31 Fazenda Rio Grande (PR) 81.675
-      148.873 82.27 Luís Eduardo Magalhães (BA) 60.105 107.909 79.53
-      Parauapebas (PA) 153.908 267.836 74.02 Sinop (MT) 113.099 196.312 73.58
-      Sorriso (MT) 66.521 110.635 66.32 Camboriú (SC) 62.361 103.074 65.29
-      Palhoça (SC) 137.334 222.598 62.09 Maricá (RJ) 127.461 197.277 54.77 São
-      José de Ribamar (MA) 163.045 244.579 50.01
+      148.873 82.27 Luís Eduardo Magalhães (BA) 60.105 107.909 79.53 Parauapebas
+      (PA) 153.908 267.836 74.02 Sinop (MT) 113.099 196.312 73.58 Sorriso (MT)
+      66.521 110.635 66.32 Camboriú (SC) 62.361 103.074 65.29 Palhoça (SC)
+      137.334 222.598 62.09 Maricá (RJ) 127.461 197.277 54.77 São José de
+      Ribamar (MA) 163.045 244.579 50.01
   figuras:
     - apos: "As 10 cidades brasileiras entre 100 mil e 500 mil habitantes"
       descricao: |-
@@ -161,8 +164,8 @@
         Descrição do mapa 1: Mapa dos estados do Sudeste (Minas Gerais, São
         Paulo, Rio de Janeiro e Espírito Santo) com a precipitação acumulada
         anual média, em seis faixas: menos de 1.000 mm; 1.000,01 a 1.200 mm;
-        1.200,01 a 1.400 mm; 1.400,01 a 1.600 mm; 1.600,01 a 1.800 mm; e mais
-        de 1.800 mm. Estão marcadas quatro regiões metropolitanas (RM): 1, Belo
+        1.200,01 a 1.400 mm; 1.400,01 a 1.600 mm; 1.600,01 a 1.800 mm; e mais de
+        1.800 mm. Estão marcadas quatro regiões metropolitanas (RM): 1, Belo
         Horizonte; 2, Rio de Janeiro; 3, São Paulo; 4, Vitória. Os menores
         valores (abaixo de 1.200 mm) ficam no norte de Minas Gerais. A RM de
         Belo Horizonte está no limite entre as faixas de 1.200,01 a 1.400 mm e
@@ -201,15 +204,17 @@
 - id: unicamp2027_q056
   fonte: descricao_llm
   revisado: nao
-  # Os rótulos do gráfico saem da extração sem os valores; a descrição os substitui.
+  observacao: >-
+    Os rótulos do gráfico saem da extração sem os valores; a descrição os
+    substitui.
   remover:
     - >-
-      % of people who say _______ immigrants living in the U.S. illegally
-      should be deported. Total Among those who support deportation, % of who
-      say immigrants in the U.S. illegally should be deported if they...
-      Committed violent crimes Committed nonviolent crimes Arrived in the
-      country in last four years Have a job Are parents of children born in the
-      U.S. Came to the U.S. as children Are married to a U.S. citizen
+      % of people who say _______ immigrants living in the U.S. illegally should
+      be deported. Total Among those who support deportation, % of who say
+      immigrants in the U.S. illegally should be deported if they... Committed
+      violent crimes Committed nonviolent crimes Arrived in the country in last
+      four years Have a job Are parents of children born in the U.S. Came to the
+      U.S. as children Are married to a U.S. citizen
   figuras:
     - apos: "Os dados a seguir são de uma pesquisa feita com adultos"
       descricao: >-
