@@ -127,17 +127,38 @@ def _repaired_chars(doc: pymupdf.Document, page: pymupdf.Page) -> dict[tuple[int
     return fixed
 
 
+def is_full_width(page: pymupdf.Page) -> bool:
+    """Página de coluna única numa prova em duas colunas (tabelas e gráficos
+    largos): muitas linhas de texto atravessam o meio da página."""
+    mid = page.rect.width / 2
+    n = cross = 0
+    for block in page.get_text("dict")["blocks"]:
+        for line in block.get("lines", []):
+            if abs(line["dir"][1]) > 0.01 or not "".join(s["text"] for s in line["spans"]).strip():
+                continue
+            n += 1
+            x0, _, x1, _ = line["bbox"]
+            cross += x0 < mid - 10 and x1 > mid + 10
+    return cross >= 10 and cross >= 0.2 * n
+
+
 def extract_lines(
     doc: pymupdf.Document,
     pages: range | None = None,
     columns: int = 2,
+    detect_full_width: bool = False,
 ) -> list[Line]:
-    """Linhas horizontais do documento em ordem de leitura (página, coluna, y)."""
+    """Linhas horizontais do documento em ordem de leitura (página, coluna, y).
+
+    Com ``detect_full_width``, páginas de coluna única (``is_full_width``) são
+    lidas de cima para baixo, todas as linhas na coluna 0.
+    """
     out: list[Line] = []
     for pno in pages if pages is not None else range(doc.page_count):
         page = doc[pno]
         fixed = _repaired_chars(doc, page)
         width = page.rect.width
+        page_columns = 1 if detect_full_width and is_full_width(page) else columns
         page_lines: list[Line] = []
         for block in page.get_text("rawdict")["blocks"]:
             for line in block.get("lines", []):
@@ -152,7 +173,7 @@ def extract_lines(
                 if not text.strip() or _mostly_control(text):
                     continue
                 x0, y0, x1, y1 = line["bbox"]
-                col = min(int(x0 / (width / columns)), columns - 1) if columns > 1 else 0
+                col = min(int(x0 / (width / page_columns)), page_columns - 1) if page_columns > 1 else 0
                 page_lines.append(Line(text, pno, col, x0, y0, x1, y1, tuple(fonts)))
         page_lines.sort(key=lambda ln: (ln.col, round(ln.y0), ln.x0))
         out.extend(_merge_same_baseline(page_lines))

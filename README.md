@@ -44,7 +44,7 @@ Saídas:
 | train | ENEM Challenge; PDFs do INEP; BLUEX | ENEM 2009-2019; Unicamp e Fuvest 2018-2025 | 1.593 |
 | val | PDFs do INEP (caderno ledor) | ENEM 2020-2021 | 189 |
 | test | `maritaca-ai/enem` | ENEM 2022-2024 | 270 |
-| test_clean | PDFs da Comvest e da Fuvest | Unicamp e Fuvest 2027 | 38 (só Unicamp, por enquanto) |
+| test_clean | PDFs da Comvest e da Fuvest | Unicamp e Fuvest 2027 | 82 (38 Unicamp + 44 Fuvest) |
 
 Questões do treino quase idênticas a alguma questão de avaliação são removidas
 (`decontamination_threshold`). Hoje nenhuma é removida.
@@ -81,19 +81,18 @@ Atalhos: `Ctrl+S` salva; `Ctrl+Enter` salva como revisada e vai para a próxima;
 
 ## Passos manuais pendentes
 
-1. **Revisar as descrições das figuras da Unicamp 2027** (escritas por LLM) com
-   `python -m rl_enem.review`, ou editando `annotations/figuras/unicamp_2027.yaml`
-   à mão e marcando `revisado: sim`. O formato do arquivo está em
-   `src/rl_enem/figures.py`. Sem descrição, uma questão com figura fica de fora.
-2. **Fuvest 2027** (1ª fase prevista para 1/11/2026). O site da Fuvest não
-   permite download automatizado. Depois da prova:
-   * salve o caderno V1 em `data/raw/fuvest/2027/prova.pdf`;
-   * salve o gabarito em `data/raw/fuvest/2027/gabarito.pdf`, ou digite-o em
-     `annotations/gabaritos/fuvest_2027.csv` (colunas `numero,gabarito`);
-   * rotule as áreas em `annotations/areas/fuvest_2027.csv` e descreva as
-     figuras em `annotations/figuras/fuvest_2027.yaml`;
-   * confira o layout `FUVEST` em `src/rl_enem/sources/vestibular.py`, que
-     ainda não foi testado com um PDF real da Fuvest.
+1. **Revisar as descrições das figuras da Unicamp e da Fuvest 2027**
+   (escritas por LLM) com `python -m rl_enem.review`, ou editando
+   `annotations/figuras/{unicamp,fuvest}_2027.yaml` à mão e marcando
+   `revisado: sim`. O formato do arquivo está em `src/rl_enem/figures.py`. Sem
+   descrição, uma questão com figura fica de fora.
+2. **Revisar as áreas da Fuvest 2027** em `annotations/areas/fuvest_2027.csv`
+   (rascunho por LLM; marcar `revisado` como `sim`).
+
+O site da Fuvest não permite download automatizado. Para refazer o build do
+zero, salve o caderno V1 em `data/raw/fuvest/2027/prova.pdf` e o gabarito em
+`data/raw/fuvest/2027/gabarito.pdf` (ou digite-o em
+`annotations/gabaritos/fuvest_2027.csv`, colunas `numero,gabarito`).
 
 ## Testes
 

@@ -4,10 +4,11 @@ Unicamp 2027: prova aplicada em 18/10/2026; a Comvest publica quatro versões
 (Q/Y, R/Z, S/W, T/X) com as mesmas 72 questões em ordens diferentes. Usamos a
 versão Q/Y e o gabarito correspondente.
 
-Fuvest 2027: 1ª fase prevista para 1/11/2026. O site da Fuvest bloqueia
-downloads automatizados, então os arquivos devem ser colocados manualmente em
-``data/raw/fuvest/<ano>/`` (ver README). O layout do PDF da Fuvest ainda não
-foi verificado; os padrões em ``FUVEST`` são uma primeira aproximação.
+Fuvest 2027: 1ª fase aplicada em 1/11/2026, 80 questões em quatro versões
+(V1 a V4). O site da Fuvest bloqueia downloads automatizados, então o caderno
+V1 e o gabarito devem ser colocados manualmente em ``data/raw/fuvest/<ano>/``
+(ver README). O gabarito traz as quatro versões intercaladas; lemos só a coluna
+V1. Algumas páginas da Fuvest são de coluna única (tabelas e gráficos largos).
 
 Os PDFs não indicam a área das questões. Ela vem de
 ``annotations/areas/<exame>_<ano>.csv`` (classificação automática conferida
@@ -28,7 +29,7 @@ import pymupdf
 
 from ..download import Downloader
 from ..figures import FigureAnnotation, apply_annotation, load_annotations
-from ..pdf_text import Line, extract_lines, join_lines, page_drawings, page_images
+from ..pdf_text import Line, extract_lines, is_full_width, join_lines, page_drawings, page_images
 from ..schema import LETTERS, Question
 from ..text import normalize_ws
 
@@ -43,8 +44,11 @@ class Layout:
     n_alternatives: int
     noise: tuple[re.Pattern, ...] = ()
     shared: re.Pattern = re.compile(
-        r"(?i)^textos?\s+para\s+as\s+quest(?:ões|oes)\s+(\d+)\s*(?:,\s*\d+\s*)*(?:e|a)\s*(\d+)"
+        r"(?i)^textos?\s+para\s+as\s+quest(?:ões|oes)\s+(?:de\s+)?(\d+)\s*(?:,\s*\d+\s*)*(?:e|a)\s*(\d+)"
     )
+    # fim explícito de questão; sem ele, o fim da última alternativa é inferido
+    # pelo recuo das linhas
+    end: re.Pattern | None = None
 
 
 UNICAMP = Layout(
@@ -55,12 +59,13 @@ UNICAMP = Layout(
     noise=(re.compile(r"^\d{1,2}$"), re.compile(r"^UNICAMP\b.*\d{4}"), re.compile(r"(?i)^rascunho$")),
 )
 
-FUVEST = Layout(  # não verificado em PDF real
+FUVEST = Layout(  # conferido no caderno V1 de 2027
     exam="FUVEST",
-    header=re.compile(r"^(\d{2})\s*$"),
-    alt=re.compile(r"^\(?([A-E])\)\s"),
+    header=re.compile(r"^\{(\d{2})\}$"),
+    alt=re.compile(r"^\(([A-E])\)(?:\s|$)"),
     n_alternatives=5,
-    noise=(re.compile(r"(?i)^fuvest\b"), re.compile(r"^\d{1,2}$")),
+    noise=(re.compile(r"^Concurso Vestibular FUVEST \d{4}"), re.compile(r"^\d{1,2}$")),
+    end=re.compile(r"^#{3,}$"),
 )
 
 UNICAMP_URLS = {
@@ -90,6 +95,27 @@ def parse_answer_key_pairs(text: str) -> dict[int, str | None]:
     return key
 
 
+def parse_answer_key_column(pdf_path: Path, label: str) -> dict[int, str | None]:
+    """Gabarito com uma coluna por versão de prova (Fuvest: PROVA V1 ... V4).
+
+    Usa só as palavras sob o cabeçalho ``label`` na 1ª página, até o meio do
+    caminho para o cabeçalho da versão seguinte; ler o texto corrido misturaria
+    as versões, que vêm intercaladas linha a linha.
+    """
+    words = pymupdf.open(pdf_path)[0].get_text("words")
+    heads = sorted((w for w in words if re.fullmatch(r"V\d", w[4])), key=lambda w: w[0])
+    mine = next((k for k, w in enumerate(heads) if w[4] == label), None)
+    if mine is None:
+        raise ValueError(f"{pdf_path.name}: cabeçalho {label} não encontrado")
+    # colunas igualmente espaçadas: a fronteira fica a meio caminho entre cabeçalhos
+    left = (heads[mine - 1][0] + heads[mine][0]) / 2 if mine else 0
+    right = (heads[mine][0] + heads[mine + 1][0]) / 2 if mine + 1 < len(heads) else float("inf")
+    top = heads[mine][3]
+    col = sorted((w for w in words if w[1] > top and left <= w[0] < right),
+                 key=lambda w: (round(w[1]), w[0]))
+    return parse_answer_key_pairs(" ".join(w[4] for w in col))
+
+
 def read_csv_key(path: Path) -> dict[int, str | None]:
     with path.open(encoding="utf-8") as f:
         return {int(r["numero"]): (r["gabarito"].strip().upper() or None) for r in csv.DictReader(f)}
@@ -116,6 +142,7 @@ def split_questions(lines: list[Line], layout: Layout) -> list[_Q]:
     in_alt: Line | None = None  # marcador da alternativa corrente
     prev: Line | None = None
     started = False
+    closed = False  # passou do marcador de fim (layout.end) da questão corrente
     for ln in lines:
         text = ln.text.strip()
         if any(p.search(text) for p in layout.noise):
@@ -124,12 +151,20 @@ def split_questions(lines: list[Line], layout: Layout) -> list[_Q]:
         if m:
             started = True
             qs.append(_Q(int(m.group(1)), ln, preamble=pending))
-            pending, in_alt, prev = [], None, None
+            pending, in_alt, prev, closed = [], None, None, False
             continue
         if not started:
+            # antes da 1ª questão, só um texto compartilhado ("Texto para as
+            # questões 01 e 02") é aproveitado; o resto é capa e instruções
+            if pending or layout.shared.match(text):
+                pending.append(ln)
             continue
         cur = qs[-1]
-        if layout.alt.match(text):
+        if closed:
+            pending.append(ln)
+        elif layout.end is not None and layout.end.match(text):
+            closed = True
+        elif layout.alt.match(text):
             letter = layout.alt.match(text).group(1).upper()
             if in_alt is None and letter != "A":
                 cur.lines.append(ln)  # "a)" no corpo do texto, não é alternativa
@@ -137,7 +172,7 @@ def split_questions(lines: list[Line], layout: Layout) -> list[_Q]:
                 continue
             in_alt = ln
             cur.lines.append(ln)
-        elif in_alt is not None and _is_last_alt(in_alt, layout):
+        elif in_alt is not None and layout.end is None and _is_last_alt(in_alt, layout):
             if not pending and _continues(prev, ln, in_alt):
                 cur.lines.append(ln)
             else:
@@ -195,10 +230,11 @@ def _images_for(doc: pymupdf.Document, lines: list[Line]) -> list[tuple[int, pym
     for (page, col), (y0, y1) in spans.items():
         pg = doc[page]
         half = pg.rect.width / 2
+        single = is_full_width(pg)
 
         def inside(r: pymupdf.Rect, margin: float) -> bool:
             cx, cy = (r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2
-            return (cx >= half) == (col == 1) and y0 - margin <= cy <= y1 + margin
+            return (single or (cx >= half) == (col == 1)) and y0 - margin <= cy <= y1 + margin
 
         found += [(page, r) for r in page_images(pg) if inside(r, 5)]
         vec = [r for r in page_drawings(pg) if inside(r, 0)]
@@ -206,8 +242,24 @@ def _images_for(doc: pymupdf.Document, lines: list[Line]) -> list[tuple[int, pym
             box = pymupdf.Rect(vec[0])
             for r in vec[1:]:
                 box |= r
-            found.append((page, box))
+            if not _is_text_frame(pg, box, vec):
+                found.append((page, box))
     return _merge_overlapping(found)
+
+
+# Fração da área coberta por palavras acima da qual uma moldura vazia (sem traços
+# internos) é só um quadro de texto, como os verbetes e excertos emoldurados da
+# Fuvest (~0,55). Gráficos e tabelas ficam abaixo de 0,40 ou têm traços internos.
+_TEXT_FRAME_COVERAGE = 0.45
+
+
+def _is_text_frame(pg: pymupdf.Page, box: pymupdf.Rect, vec: list[pymupdf.Rect]) -> bool:
+    inner = box + (2, 2, -2, -2)
+    if any(inner.contains(r) for r in vec):
+        return False
+    words = [pymupdf.Rect(w[:4]) for w in pg.get_text("words")]
+    covered = sum(w.get_area() for w in words if box.contains(w))
+    return covered / max(box.get_area(), 1.0) >= _TEXT_FRAME_COVERAGE
 
 
 def _merge_overlapping(found: list[tuple[int, pymupdf.Rect]]) -> list[tuple[int, pymupdf.Rect]]:
@@ -250,7 +302,7 @@ def parse_exam(
     if figures_dir is not None:  # recomeça do zero para não sobrarem recortes antigos
         shutil.rmtree(figures_dir, ignore_errors=True)
         figures_dir.mkdir(parents=True)
-    raw = split_questions(extract_lines(doc), layout)
+    raw = split_questions(extract_lines(doc, detect_full_width=True), layout)
     shared: dict[int, list[Line]] = {}
     for q in raw:
         targets = _shared_targets(q.preamble, layout)
@@ -357,7 +409,7 @@ def load_fuvest(dl: Downloader, years: range, annotations: Path, interim: Path) 
             key = read_csv_key(csv_key)
         elif (folder / "gabarito.pdf").exists():
             dl.register_local(folder / "gabarito.pdf")
-            key = parse_answer_key_pairs("\n".join(p.get_text() for p in pymupdf.open(folder / "gabarito.pdf")))
+            key = parse_answer_key_column(folder / "gabarito.pdf", "V1")
         else:
             log.warning("Fuvest %d: gabarito ausente; pulando", year)
             continue
