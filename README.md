@@ -62,13 +62,28 @@ Questões do treino quase idênticas a alguma questão de avaliação são remov
 Figuras entram como texto (`Descrição da imagem: ...`) no enunciado. Os campos
 `topic` e `cognitive_demand` serão preenchidos na etapa de rotulagem.
 
+## Revisão das descrições de figuras
+
+```bash
+python -m rl_enem.review
+```
+
+Abre, em `http://127.0.0.1:8765`, uma interface para conferir as descrições de
+`annotations/figuras/*.yaml` lado a lado com os recortes das figuras (e com a
+página do PDF, com a figura destacada). Dá para editar a descrição, o ponto de
+inserção no enunciado e os trechos a remover, ver o enunciado como ele entra no
+dataset e marcar a questão como revisada. Ao salvar, a anotação é validada
+contra o enunciado extraído e só a entrada editada é reescrita no YAML.
+
+Atalhos: `Ctrl+S` salva; `Ctrl+Enter` salva como revisada e vai para a próxima;
+`Alt+↑/↓` navega. Precisa do build rodado antes (lê
+`data/interim/figures/<prova>/questoes.json`).
+
 ## Passos manuais pendentes
 
-1. **Revisar as descrições das figuras da Unicamp 2027** em
-   `annotations/figuras/unicamp_2027.yaml` (escritas por LLM) e marcar
-   `revisado: sim` em cada uma. Os recortes das figuras ficam em
-   `data/interim/figures/unicamp_2027/`. O formato do arquivo (incluindo onde
-   cada descrição é inserida e trechos a remover do enunciado) está em
+1. **Revisar as descrições das figuras da Unicamp 2027** (escritas por LLM) com
+   `python -m rl_enem.review`, ou editando `annotations/figuras/unicamp_2027.yaml`
+   à mão e marcando `revisado: sim`. O formato do arquivo está em
    `src/rl_enem/figures.py`. Sem descrição, uma questão com figura fica de fora.
 2. **Fuvest 2027** (1ª fase prevista para 1/11/2026). O site da Fuvest não
    permite download automatizado. Depois da prova:
@@ -100,7 +115,8 @@ src/rl_enem/
   schema.py                 esquema Question e validação
   enem.py                   área de cada questão do ENEM pelo número
   pdf_text.py               extração de texto de PDF (colunas, fontes quebradas)
-  figures.py                aplica as descrições de figura anotadas ao enunciado
+  figures.py                lê, aplica e grava as descrições de figura anotadas
+  review.py, review_ui.html interface web local de revisão das descrições
   sources/huggingface.py    ENEM Challenge, maritaca-ai/enem, BLUEX
   sources/inep.py           ENEM 2018-2021 dos PDFs oficiais (caderno ledor)
   sources/vestibular.py     Unicamp e Fuvest dos PDFs oficiais

@@ -17,3 +17,6 @@ arxiv/*.out
 arxiv/*.toc
 arxiv/*.bbl
 arxiv/*.blg
+
+# Configuração local do Claude Code
+.claude/
