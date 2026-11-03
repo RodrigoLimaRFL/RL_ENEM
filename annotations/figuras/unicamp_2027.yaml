@@ -9,7 +9,7 @@
 
 - id: unicamp2027_q005
   fonte: descricao_llm
-  revisado: nao
+  revisado: sim
   figuras:
     - descricao: >-
         Descrição da imagem: Fotografia de uma página de documento manuscrito
@@ -20,7 +20,7 @@
 
 - id: unicamp2027_q007
   fonte: descricao_llm
-  revisado: nao
+  revisado: sim
   figuras:
     - descricao: >-
         Descrição da imagem: Fotografia de uma vitrine de exposição com duas
@@ -32,29 +32,29 @@
 
 - id: unicamp2027_q027
   fonte: descricao_llm
-  revisado: nao
+  revisado: sim
   figuras:
     - apos: "Texto 1"
       descricao: >-
         Descrição da imagem: Captura de tela de um vídeo. No alto, o texto:
         “Quando o óbvio precisa ser escancarado”. Um homem negro, sem camisa, de
-        boné, bermuda preta e luvas vermelhas, aparece de costas em uma rua
-        cheia de gente durante o carnaval; nas suas costas está escrito, em
-        letras brancas: “Não mate sua mina”. (Print de tela do vídeo postado no
+        boné, bermuda preta e tiras vermelhas nos antebraços, aparece de costas
+        em uma rua durante o carnaval; nas suas costas está escrito, em letras
+        brancas: “Não mate sua mina”. (Print de tela do vídeo postado no
         Instagram pelo perfil @MidiaNinja.)
     - apos: "Texto 2"
       descricao: >-
         Descrição da imagem: Ilustração colorida. No alto, em uma faixa amarela,
-        o título: “‘Fantasia’ nota: 10”. Abaixo, um homem negro visto de costas,
-        de boné, bermuda preta, tênis brancos e antebraços vermelhos, com os
-        braços levantados e a frase “Não mate sua mina” escrita nas costas,
-        caminha sobre um tapete vermelho, cercado de confetes e serpentinas.
-        Assinatura: Pxeira. (Imagem de Daniel Pxeira postada no Instagram em seu
-        perfil @danielpxeira.)
+        o título: “ "Fantasia" nota: 10 ”. Abaixo, um homem negro visto de
+        costas, de boné, bermuda preta, tênis brancos e antebraços vermelhos,
+        com os braços levantados e a frase “Não mate sua mina” escrita nas
+        costas, caminha sobre um tapete vermelho, cercado de confetes e
+        serpentinas. Assinatura: Pxeira. (Imagem de Daniel Pxeira postada no
+        Instagram em seu perfil @danielpxeira.)
 
 - id: unicamp2027_q039
   fonte: descricao_llm
-  revisado: nao
+  revisado: sim
   remover:
     - >-
       0,0 1860 1880 1900 1920 1940 1960 1980 2000 2020 2040 pardos brancos
@@ -76,7 +76,7 @@
 
 - id: unicamp2027_q041
   fonte: descricao_llm
-  revisado: nao
+  revisado: sim
   figuras:
     - apos: "Texto 2"
       descricao: >-
@@ -89,7 +89,7 @@
 
 - id: unicamp2027_q051
   fonte: descricao_llm
-  revisado: nao
+  revisado: sim
   figuras:
     - apos: "Produção de etanol por matéria-prima no estado de Mato Grosso"
       descricao: >-
@@ -103,7 +103,7 @@
 
 - id: unicamp2027_q052
   fonte: descricao_llm
-  revisado: nao
+  revisado: sim
   observacao: >-
     O texto da tabela sai da extração com as colunas fora de ordem; a
     transcrição o substitui.
@@ -133,7 +133,7 @@
 
 - id: unicamp2027_q053
   fonte: descricao_llm
-  revisado: nao
+  revisado: sim
   figuras:
     - apos: "Mapa de Biomas e das zonas de intensidade do uso da terra na Austrália"
       descricao: >-
@@ -157,7 +157,7 @@
 
 - id: unicamp2027_q054
   fonte: descricao_llm
-  revisado: nao
+  revisado: sim
   figuras:
     - apos: "Precipitação Acumulada (em mm) – Anual"
       descricao: >-
@@ -188,7 +188,7 @@
 
 - id: unicamp2027_q055
   fonte: descricao_llm
-  revisado: nao
+  revisado: sim
   figuras:
     - apos: "quando comparado à imagem aérea do campus"
       descricao: >-
@@ -203,7 +203,7 @@
 
 - id: unicamp2027_q056
   fonte: descricao_llm
-  revisado: nao
+  revisado: sim
   observacao: >-
     Os rótulos do gráfico saem da extração sem os valores; a descrição os
     substitui.
@@ -230,7 +230,7 @@
 
 - id: unicamp2027_q057
   fonte: descricao_llm
-  revisado: nao
+  revisado: sim
   figuras:
     - apos: "Leia os depoimentos de dois artistas."
       descricao: >-
@@ -245,7 +245,7 @@
 
 - id: unicamp2027_q059
   fonte: descricao_llm
-  revisado: nao
+  revisado: sim
   figuras:
     - antes: "“We’re seeing an increase"
       descricao: >-
@@ -256,7 +256,7 @@
 
 - id: unicamp2027_q062
   fonte: descricao_llm
-  revisado: nao
+  revisado: sim
   figuras:
     - antes: "The foundational principle"
       descricao: >-
