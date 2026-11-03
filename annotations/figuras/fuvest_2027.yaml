@@ -11,7 +11,7 @@
 
 - id: fuvest2027_q004
   fonte: descricao_llm
-  revisado: nao
+  revisado: sim
   figuras:
     - apos: "Examine as imagens:"
       descricao: >-
@@ -20,9 +20,9 @@
         estão deitados em dois pequenos caixões brancos abertos, com flores
         entre eles; atrás, as tampas dos caixões estão de pé. À esquerda, um
         homem de terno e bigode, em pé, apoia a mão no ombro de um menino de
-        roupa escura; à direita, uma mulher de vestido escuro está sentada com
-        um livro nas mãos. Uma menina de branco está de pé atrás dos caixões e
-        outra criança de branco está sentada à frente deles.
+        roupa escura; à direita, uma mulher de vestido escuro está sentada. Uma
+        menina de branco está de pé atrás dos caixões e outra criança de branco
+        está sentada à frente deles.
     - antes: "No século XIX, a fotografia química"
       descricao: >-
         Descrição da imagem: Imagem colorida dividida em duas por uma diagonal.
@@ -35,7 +35,7 @@
 
 - id: fuvest2027_q012
   fonte: descricao_llm
-  revisado: nao
+  revisado: sim
   figuras:
     - antes: "*CNAE:"
       descricao: >-
@@ -48,7 +48,7 @@
 
 - id: fuvest2027_q013
   fonte: descricao_llm
-  revisado: nao
+  revisado: sim
   figuras:
     - apos: "conforme a tabela a seguir:"
       descricao: |-
@@ -66,7 +66,7 @@
 
 - id: fuvest2027_q016
   fonte: descricao_llm
-  revisado: nao
+  revisado: sim
   figuras:
     - descricao: >-
         Descrição da imagem: Fotograma de filme. Uma mulher, vista de costas, de
@@ -78,7 +78,7 @@
 
 - id: fuvest2027_q020
   fonte: descricao_llm
-  revisado: nao
+  revisado: sim
   figuras:
     - apos: "Observe a imagem e leia o trecho a seguir:"
       descricao: >-
@@ -91,7 +91,7 @@
 
 - id: fuvest2027_q021
   fonte: descricao_llm
-  revisado: nao
+  revisado: sim
   observacao: >-
     O texto da tabela sai da extração com as duas colunas intercaladas; a
     transcrição o substitui.
@@ -136,21 +136,20 @@
 
 - id: fuvest2027_q026
   fonte: descricao_llm
-  revisado: nao
+  revisado: sim
   figuras:
     - antes: "Disponível em: https://press.uchicago.edu/"
       descricao: >-
-        Descrição da imagem: Fotografia de um objeto de madeira escura, em forma
-        de ampulheta (mais largo em cima e embaixo, estreito no meio), com a
-        superfície coberta de contas claras e escuras de vários tamanhos,
-        arrumadas em linhas, pequenos círculos e agrupamentos. Há conchas de
-        búzios nos cantos e no centro das bordas superior e inferior, uma conta
-        grande e escura perto do alto e uma faixa de saliências em relevo no
-        meio.
+        Descrição da imagem: Fotografia de um objeto de madeira escura, mais
+        largo em cima e embaixo e estreito no meio; com a superfície coberta de
+        contas claras e escuras de vários tamanhos, arrumadas em linhas,
+        pequenos círculos e agrupamentos. Há conchas de búzios nos cantos e no
+        centro das bordas superior e inferior, uma conta grande e escura perto
+        do alto e uma faixa de saliências em relevo no meio.
 
 - id: fuvest2027_q030
   fonte: descricao_llm
-  revisado: nao
+  revisado: sim
   figuras:
     - antes: "Disponível em: https://doi.org/10.5380"
       descricao: >-
@@ -169,7 +168,7 @@
 
 - id: fuvest2027_q044
   fonte: descricao_llm
-  revisado: nao
+  revisado: sim
   observacao: >-
     Valores de sub-nutrição e de participação no PIB lidos no gráfico
     (aproximados).
@@ -207,19 +206,19 @@
 
 - id: fuvest2027_q057
   fonte: descricao_llm
-  revisado: nao
+  revisado: sim
   figuras:
     - descricao: >-
         Descrição da imagem: Pintura a óleo de um campo de trigo amarelo-dourado
-        sob um céu azul-escuro e agitado, com duas nuvens claras. Um bando de
-        corvos pretos voa sobre o trigo. Três caminhos de terra avermelhada, com
-        bordas verdes, partem da parte de baixo do quadro: um segue para o
-        fundo, no centro, e os outros vão para a esquerda e para a direita. As
-        pinceladas são grossas, curtas e bem visíveis.
+        sob um céu azul-escuro e agitado. Um bando de corvos pretos voa sobre o
+        trigo. Três caminhos de terra avermelhada, com bordas verdes, partem da
+        parte de baixo do quadro: um segue para o fundo, no centro, e os outros
+        vão para a esquerda e para a direita. As pinceladas são grossas, curtas
+        e bem visíveis.
 
 - id: fuvest2027_q068
   fonte: descricao_llm
-  revisado: nao
+  revisado: sim
   figuras:
     - apos: "Texto para as questões de 68 a 70"
       descricao: >-
@@ -234,7 +233,7 @@
 
 - id: fuvest2027_q069
   fonte: descricao_llm
-  revisado: nao
+  revisado: sim
   figuras:
     - apos: "Texto para as questões de 68 a 70"
       descricao: >-
@@ -249,7 +248,7 @@
 
 - id: fuvest2027_q070
   fonte: descricao_llm
-  revisado: nao
+  revisado: sim
   figuras:
     - apos: "Texto para as questões de 68 a 70"
       descricao: >-
@@ -264,7 +263,7 @@
 
 - id: fuvest2027_q072
   fonte: descricao_llm
-  revisado: nao
+  revisado: sim
   figuras:
     - descricao: >-
         Descrição da imagem: Duas capturas de tela de vídeos de rede social,
