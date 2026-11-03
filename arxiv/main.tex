@@ -64,7 +64,7 @@ Este trabalho propõe preencher essa lacuna com as seguintes perguntas de pesqui
 
 \subsection{Dados}
 
-O dado é texto em português: enunciado e quatro ou cinco alternativas. Questões com figura entram como descrição textual, produzida por legendagem automática \cite{santos2025}. Só entram questões das áreas de Linguagens e de Humanas. A Tabela~\ref{tab:dados} resume as partições, desenhadas para que nenhuma prova de treino apareça na validação nem no teste.
+O dado é texto em português: enunciado e quatro ou cinco alternativas. Questões com figura entram como descrição textual, que vem do caderno ledor do INEP, das legendas automáticas do BLUEX \cite{santos2025} ou, nas provas de 2027, de descrições redigidas por um modelo de linguagem e revisadas manualmente (Seção~\ref{sec:construcao}). Só entram questões das áreas de Linguagens e de Humanas. A Tabela~\ref{tab:dados} resume as partições, desenhadas para que nenhuma prova de treino apareça na validação nem no teste.
 
 \begin{table}[htb]
 \centering
@@ -75,25 +75,16 @@ O dado é texto em português: enunciado e quatro ou cinco alternativas. Questõ
 \toprule
 \textbf{Partição} & \textbf{Fonte} & \textbf{Edições} & \textbf{Questões} \\
 \midrule
-Treino & ENEM \cite{silveira2017}; BLUEX \cite{almeida2023} & ENEM 2009--2019; BLUEX 2018--2025 & \inc{1.000 a 1.300}{estimativa minha, ainda não contada} \\
-Validação & ENEM & 2020--2021 & \aviso{a contar} \\
-Teste principal & ENEM \cite{pires2023} & 2022--2024 & \inc{cerca de 270}{estimativa minha, ainda não contada} \\
-Teste limpo & Unicamp e Fuvest, primeira fase & 2027 & \inc{70 a 90}{estimativa após o filtro de área; as provas completas têm 72 questões (Unicamp) e 80 (Fuvest), mas não sei quantas são de Linguagens e Humanas} \\
+Treino & ENEM \cite{silveira2017}; PDFs do INEP; BLUEX \cite{almeida2023} & ENEM 2009--2019; Unicamp e Fuvest 2018--2025 & 1.593 (ENEM: 888; BLUEX: 705) \\
+Validação & ENEM (PDFs do INEP) & 2020--2021 & 189 \\
+Teste principal & ENEM \cite{pires2023} & 2022--2024 & 270 \\
+Teste limpo & Unicamp e Fuvest, primeira fase (PDFs oficiais) & 2027 & 82 (Unicamp: 38; Fuvest: 44) \\
 \bottomrule
 \end{tabular}
 \fonte{Elaborado pelos autores.}
 \end{table}
 
-Algumas fontes e datas ainda precisam de confirmação:
-\begin{alineas}
-  \item o ENEM Challenge \cite{silveira2017} cobre 2009--2017; \inc{a fonte das edições de 2018 e 2019 ainda não foi definida}{o conjunto que vi no Zenodo/UFCG cobre 2010--2022, mas não identifiquei seu autor, então não o citei};
-  \item \inc{a fonte do ENEM 2020--2021 usado na validação}{ainda não escolhi entre o conjunto do Zenodo/UFCG e o ENEM multilíngue de 2021--2022};
-  \item \inc{o BLUEX até 2025}{o artigo original \cite{almeida2023} é de 2023; não verifiquei se as edições de 2024 e 2025 já estão disponíveis no repositório};
-  \item \inc{o ENEM 2024 no conjunto de teste}{o conjunto \citeonline{pires2023} foi descrito antes de 2024; confirmar se o repositório \texttt{maritaca-ai/enem} inclui 2024 e se a licença permite este uso};
-  \item \inc{a prova da Fuvest de 2027, com aplicação prevista para 1.º de novembro de 2026}{a data é a que consta no calendário que consultei; a prova ainda não foi aplicada na data desta versão, e a Unicamp foi aplicada em 18 de outubro de 2026}.
-\end{alineas}
-
-O teste limpo é pequeno. Com 70 a 90 questões, o intervalo de confiança da acurácia fica em torno de \inc{$\pm 10$ pontos percentuais}{estimativa grosseira, a calcular após a contagem real}. Por isso o ENEM 2022--2024 é o teste principal, e Unicamp e Fuvest 2027 servem como verificação contra contaminação.
+O teste limpo é pequeno. Com 82 questões, o intervalo de confiança de 95\% da acurácia é de $\pm 10{,}8$ pontos percentuais (aproximação normal, com $p = 0{,}5$). Por isso o ENEM 2022--2024 é o teste principal, e Unicamp e Fuvest 2027 servem como verificação contra contaminação.
 
 \subsection{Modelo}
 
@@ -105,9 +96,46 @@ O treino roda em uma GPU NVIDIA H100 de 80 GB \inc{com a biblioteca TRL}{\textit
 
 \section{Metodologia}
 
-\subsection{Preparo e rotulagem}
+\subsection{Construção do conjunto de dados}
+\label{sec:construcao}
 
-As questões são extraídas dos conjuntos prontos e, no caso de Unicamp e Fuvest 2027, dos PDFs oficiais, com gabarito. Questões anuladas são descartadas, e as versões da Fuvest com ordem diferente de questões e alternativas são tratadas separadamente. O filtro de área mantém só Linguagens e Humanas, por classificação automática com um modelo de linguagem e conferência manual de amostra.
+O conjunto é montado por um programa em Python que baixa as fontes, registra o SHA-256 de cada arquivo e gera as partições, de modo que pode ser refeito a partir dos mesmos arquivos. As fontes são:
+\begin{alineas}
+  \item ENEM 2009--2017: ENEM Challenge \cite{silveira2017}, na versão do Hugging Face \url{eduagarcia/enem_challenge};
+  \item ENEM 2018--2021: PDFs oficiais do INEP, caderno 9 (ledor) do primeiro dia, que reúne Linguagens e Humanas e traz as figuras já descritas em texto pelo INEP. Os conjuntos prontos avaliados para esses anos tinham extração parcial, alternativas removidas ou reescritas, ou texto corrompido. Nos PDFs de 2021, o mapeamento de caracteres das fontes está quebrado, e o texto foi recuperado pelo nome dos glifos;
+  \item ENEM 2022--2024: \texttt{maritaca-ai/enem} \cite{pires2023}, sob licença Apache 2.0, com as descrições de figura do caderno ledor;
+  \item Unicamp e Fuvest 2018--2025: BLUEX \cite{almeida2023}, com as legendas automáticas geradas sem acesso ao enunciado \cite{santos2025};
+  \item Unicamp e Fuvest 2027: PDFs oficiais da prova e do gabarito. Da Unicamp, aplicada em 18 de outubro de 2026, usa-se a versão Q/Y (72 questões); da Fuvest, aplicada em 1.º de novembro de 2026, a versão V1 (80 questões). As demais versões têm as mesmas questões em outra ordem.
+\end{alineas}
+
+No ENEM, a área de cada questão decorre do seu número no caderno. No BLUEX, vem das disciplinas já rotuladas no conjunto, e questões que misturam Linguagens ou Humanas com Natureza ou Matemática são excluídas. Os PDFs da Unicamp e da Fuvest não indicam a área: os rótulos de área e disciplina das 152 questões foram rascunhados com o Claude Opus 5.5, da Anthropic, e conferidos manualmente pelo autor um a um, sem alterações. São descartadas as questões anuladas, as que não têm alternativas completas em texto (como as de alternativas em imagem) e as que têm figura sem descrição. Por fim, sai do treino toda questão com similaridade textual de 90\% ou mais com alguma questão de validação ou teste; nenhuma foi removida.
+
+A Tabela~\ref{tab:figuras} mostra a origem das descrições de figura em cada partição.
+
+\begin{table}[htb]
+\centering
+\caption{Origem das descrições de figura}
+\label{tab:figuras}
+\small
+\begin{tabular}{@{}p{3.0cm}p{8.0cm}r@{}}
+\toprule
+\textbf{Partição} & \textbf{Origem da descrição} & \textbf{Questões} \\
+\midrule
+Treino & Caderno ledor do INEP (ENEM 2018--2019) & 36 \\
+ & Legendas automáticas do BLUEX \cite{santos2025} & 231 \\
+Validação & Caderno ledor do INEP & 30 \\
+Teste principal & Caderno ledor do INEP, via \texttt{maritaca-ai/enem} & 40 \\
+Teste limpo & Claude Opus 5.5, com revisão manual de todas as descrições & 28 \\
+\bottomrule
+\end{tabular}
+\fonte{Elaborado pelos autores.}
+\end{table}
+
+As provas de 2027 não têm descrição pronta das figuras. Das 82 questões do teste limpo, 28 têm figura (14 da Unicamp e 14 da Fuvest), num total de 35 figuras: fotografias, pinturas, gráficos, tabelas, mapas e diagramas. As descrições dessas figuras foram redigidas pelo Claude Opus 5.5 a partir das imagens do PDF oficial, com a instrução de seguir o estilo do caderno ledor: descrever e transcrever o que se vê (textos, rótulos e valores de gráficos e tabelas), sem interpretar o que a questão pede. Quando o texto de uma tabela ou gráfico sai desordenado na extração do PDF, ele é removido do enunciado e substituído pela transcrição. Todas as 35 descrições foram revisadas manualmente pelo autor, com uma ferramenta que mostra cada figura, a página do PDF e o enunciado resultante lado a lado.
+
+A revisão alterou 5 das 35 descrições (14,3\%), em 4 questões. As alterações retiraram detalhes que o revisor não confirmou na figura, corrigiram a descrição de um objeto e ajustaram a pontuação de um título. A distância de Levenshtein, em caracteres, entre a versão original e a revisada das descrições alteradas tem média de 22 (desvio-padrão de 10,9; mínimo de 4 e máximo de 33). Isso equivale, em média, a 5,2\% do tamanho de cada descrição alterada. Considerando as 35 descrições, que têm 522 caracteres em média, a distância média é de 3,1 caracteres.
+
+\subsection{Rotulagem}
 
 Cada questão recebe dois rótulos. O primeiro é o \textbf{tópico}, de uma taxonomia de 15 a 18 categorias (por exemplo, interpretação de texto, história do Brasil, geografia, filosofia e sociologia), com rótulo principal e secundário. O segundo é a \textbf{demanda cognitiva}: interpretação (a resposta está no texto da questão) ou conhecimento externo. \aviso{o procedimento de validação dos rótulos, como concordância entre dois anotadores em uma amostra, ainda precisa ser definido}.
 
