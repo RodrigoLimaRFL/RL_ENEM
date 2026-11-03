@@ -1,0 +1,277 @@
+# Descrições textuais das figuras da Fuvest 2027 (1ª fase, prova V1), só das
+# questões de Linguagens e Humanas. Formato em src/rl_enem/figures.py; editável
+# com python -m rl_enem.review.
+#
+# Escritas por LLM (Claude) a partir das figuras do PDF oficial, no estilo das
+# descrições do caderno ledor do ENEM: descrevem e transcrevem o que se vê, sem
+# interpretar o que a questão pede. Valores lidos em gráficos são aproximados.
+# Ao conferir uma entrada, troque "revisado: nao" por "revisado: sim".
+# Q14, Q18 e Q19 têm quadros de texto emoldurados, não figuras (o texto já é
+# extraído). Q71 fica de fora: as alternativas são pares de imagens.
+
+- id: fuvest2027_q004
+  fonte: descricao_llm
+  revisado: nao
+  figuras:
+    - apos: "Examine as imagens:"
+      descricao: >-
+        Descrição da imagem: Fotografia antiga, em tons de sépia, de uma família
+        posando em estúdio. No centro, dois bebês mortos, vestidos de branco,
+        estão deitados em dois pequenos caixões brancos abertos, com flores
+        entre eles; atrás, as tampas dos caixões estão de pé. À esquerda, um
+        homem de terno e bigode, em pé, apoia a mão no ombro de um menino de
+        roupa escura; à direita, uma mulher de vestido escuro está sentada com
+        um livro nas mãos. Uma menina de branco está de pé atrás dos caixões e
+        outra criança de branco está sentada à frente deles.
+    - antes: "No século XIX, a fotografia química"
+      descricao: >-
+        Descrição da imagem: Imagem colorida dividida em duas por uma diagonal.
+        À esquerda, uma mulher de cabelos castanhos longos, de blusa clara,
+        dirige um carro antigo e canta, sorrindo. À direita, uma mulher de
+        cabelos escuros curtos e suéter azul também dirige um carro antigo e
+        canta, rindo, com a cabeça voltada para a esquerda. As duas cenas têm
+        iluminação e cores semelhantes, como se as mulheres estivessem lado a
+        lado.
+
+- id: fuvest2027_q012
+  fonte: descricao_llm
+  revisado: nao
+  figuras:
+    - antes: "*CNAE:"
+      descricao: >-
+        Descrição do gráfico: Gráfico de barras intitulado “Atividades com mais
+        resgates (CNAE)”. O eixo vertical, “Resgates”, vai de 0 a 700; o
+        horizontal, “Atividades”, tem cinco barras: Extração e britamento de
+        pedras para construção, 126; Administração pública em geral, 341;
+        Construção de edifícios, 186; Cultivo de café, 184; Obras de alvenaria,
+        601.
+
+- id: fuvest2027_q013
+  fonte: descricao_llm
+  revisado: nao
+  figuras:
+    - apos: "conforme a tabela a seguir:"
+      descricao: |-
+        Descrição da tabela: Rendimento médio mensal real, habitualmente recebido de todos os trabalhos, das pessoas de 14 anos ou mais de idade ocupadas na semana de referência (R$) (a preços médios do 2º trimestre de 2024). Colunas: sexo e cor ou raça; Brasil; Norte; Nordeste; Sudeste; Sul; Centro-Oeste.
+        Total (1): 3.214; 2.508; 2.238; 3.627; 3.528; 3.641
+        Total, branca: 4.148; 3.515; 3.046; 4.528; 3.872; 4.741
+        Total, preta ou parda: 2.460; 2.266; 1.964; 2.704; 2.632; 3.024
+        Mulheres (1): 2.790; 2.313; 2.081; 3.080; 2.981; 3.025
+        Mulheres, branca: 3.529; 3.073; 2.758; 3.828; 3.245; 3.914
+        Mulheres, preta ou parda: 2.146; 2.111; 1.845; 2.262; 2.230; 2.498
+        Homens (1): 3.529; 2.632; 2.347; 4.054; 3.947; 4.111
+        Homens, branca: 4.644; 3.834; 3.257; 5.109; 4.368; 5.424
+        Homens, preta ou parda: 2.680; 2.362; 2.044; 3.029; 2.913; 3.407
+        Fonte: IBGE, Pesquisa Nacional por Amostra de Domicílios Contínua. (1) Inclusive as pessoas sem declaração de cor ou que se declararam indígenas ou amarelas.
+
+- id: fuvest2027_q016
+  fonte: descricao_llm
+  revisado: nao
+  figuras:
+    - descricao: >-
+        Descrição da imagem: Fotograma de filme. Uma mulher, vista de costas, de
+        cabelos castanhos cacheados presos no alto da cabeça, brincos e roupa
+        branca de mangas longas, franzida nas costas, está de pé diante de uma
+        porta branca fechada. Colada na porta, à altura da cabeça dela, há uma
+        pequena bandeira do Brasil. Dos dois lados da porta, paredes de azulejos
+        brancos; no canto inferior esquerdo, folhas de uma planta.
+
+- id: fuvest2027_q020
+  fonte: descricao_llm
+  revisado: nao
+  figuras:
+    - apos: "Observe a imagem e leia o trecho a seguir:"
+      descricao: >-
+        Descrição da imagem: Fotografia. Um homem de cabelos escuros e camisa
+        branca de mangas compridas, abaixado em meio a um capim alto, segura um
+        mastro com uma grande bandeira de Porto Rico: listras vermelhas e
+        brancas e, junto ao mastro, um triângulo azul-claro com uma estrela
+        branca. Ao fundo, na penumbra, pessoas de terno observam; à esquerda, um
+        poste de madeira.
+
+- id: fuvest2027_q021
+  fonte: descricao_llm
+  revisado: nao
+  observacao: >-
+    O texto da tabela sai da extração com as duas colunas intercaladas; a
+    transcrição o substitui.
+  remover:
+    - >-
+      Técnicas de produção e Organização produtiva da mineração de prata
+      (1550-1699) Período Potosí (Andes) Nova Espanha (México) Consolidação de
+      distritos mineradores; trabalho 1550 - Extração inicial; técnicas
+      tradicionais de misto (indígena compulsório e livre); estrutura 1574
+      fundição; trabalho indígena compulsório. empresarial em formação.
+      Introdução da técnica da amálgama (após 1575 - Adoção da técnica da
+      amálgama; expansão 1572); intensificação da mita; forte intervenção 1599
+      urbana e mercantil; aumento do capital privado. estatal; pico produtivo.
+      Manutenção da técnica da amálgama; altos 1600 - Expansão técnica; maior
+      diversificação custos de mercúrio; início do declínio relativo; 1624
+      empresarial; crescente articulação mercantil. pressões ambientais. Redução
+      gradual da produção; esgotamento de 1625 - Consolidação como principal
+      centro; ampliação veios superficiais; persistência da coerção 1649 da
+      escala produtiva; maior estabilidade regional. laboral. 1650 - Perda de
+      centralidade; estrutura produtiva mais Produção elevada; capitalização
+      crescente; 1674 onerosa; impactos ambientais acumulados. integração
+      atlântica ampliada. 1675 - Produção residual relevante, mas secundária no
+      Supremacia produtiva consolidada; redes 1699 império. mercantis
+      estruturadas.
+  figuras:
+    - descricao: >-
+        Descrição do gráfico: Gráfico de linhas intitulado “Produção estimada de
+        prata (1550–1699)”. O eixo horizontal mostra seis períodos (1550-1574,
+        1575-1599, 1600-1624, 1625-1649, 1650-1674, 1675-1699); o vertical, a
+        produção estimada em toneladas métricas, de 50 a 200. Potosí (Andes):
+        50, 180, 150, 120, 90 e 70. Nova Espanha (México): 40, 100, 140, 160,
+        180 e 210. As duas linhas se cruzam entre 1600-1624 e 1625-1649.
+    - antes: "Kris E. Lane."
+      descricao: |-
+        Descrição da tabela: Técnicas de produção e Organização produtiva da mineração de prata (1550-1699). Colunas: Período; Potosí (Andes); Nova Espanha (México).
+        1550-1574: Extração inicial; técnicas tradicionais de fundição; trabalho indígena compulsório. | Consolidação de distritos mineradores; trabalho misto (indígena compulsório e livre); estrutura empresarial em formação.
+        1575-1599: Introdução da técnica da amálgama (após 1572); intensificação da mita; forte intervenção estatal; pico produtivo. | Adoção da técnica da amálgama; expansão urbana e mercantil; aumento do capital privado.
+        1600-1624: Manutenção da técnica da amálgama; altos custos de mercúrio; início do declínio relativo; pressões ambientais. | Expansão técnica; maior diversificação empresarial; crescente articulação mercantil.
+        1625-1649: Redução gradual da produção; esgotamento de veios superficiais; persistência da coerção laboral. | Consolidação como principal centro; ampliação da escala produtiva; maior estabilidade regional.
+        1650-1674: Perda de centralidade; estrutura produtiva mais onerosa; impactos ambientais acumulados. | Produção elevada; capitalização crescente; integração atlântica ampliada.
+        1675-1699: Produção residual relevante, mas secundária no império. | Supremacia produtiva consolidada; redes mercantis estruturadas.
+
+- id: fuvest2027_q026
+  fonte: descricao_llm
+  revisado: nao
+  figuras:
+    - antes: "Disponível em: https://press.uchicago.edu/"
+      descricao: >-
+        Descrição da imagem: Fotografia de um objeto de madeira escura, em forma
+        de ampulheta (mais largo em cima e embaixo, estreito no meio), com a
+        superfície coberta de contas claras e escuras de vários tamanhos,
+        arrumadas em linhas, pequenos círculos e agrupamentos. Há conchas de
+        búzios nos cantos e no centro das bordas superior e inferior, uma conta
+        grande e escura perto do alto e uma faixa de saliências em relevo no
+        meio.
+
+- id: fuvest2027_q030
+  fonte: descricao_llm
+  revisado: nao
+  figuras:
+    - antes: "Disponível em: https://doi.org/10.5380"
+      descricao: >-
+        Descrição da figura: Perfil topo-pluviométrico. Uma linha desenha o
+        relevo da ilha, da esquerda para a direita: parte do nível do mar, sobe
+        aos poucos até um pico de cerca de 700 m, um pouco à direita do centro,
+        e desce de forma mais íngreme para a direita, até o nível do mar.
+        Escalas: altitude de 0 a 700 m e distância horizontal de 0 a 1.500 m.
+        Sobre o perfil, seis barras azuis indicam a chuva, num eixo “chuva (mm)”
+        de 0 a 4.500. Da esquerda para a direita: 1.758 (na planície da
+        esquerda); 2.173,5 (no início da subida); 3.289,9 (na encosta da
+        esquerda, perto do topo); 4.371,7 (logo à direita do pico); 3.462,5 (na
+        encosta da direita); 3.036,8 (na planície da direita). À direita do
+        pico, uma seta aponta da direita para a esquerda, com o texto “Ventos
+        predominantes de SE”.
+
+- id: fuvest2027_q044
+  fonte: descricao_llm
+  revisado: nao
+  observacao: >-
+    Valores de sub-nutrição e de participação no PIB lidos no gráfico
+    (aproximados).
+  figuras:
+    - antes: "Atlas Éditon 2025."
+      descricao: >-
+        Descrição do gráfico: Gráfico de barras “Evolução da sub-nutrição”, em
+        porcentagem da população total (eixo de 0 a 50), com o valor de
+        2019-2021 (barra) e o de 2000-2002 (marcador). Valores aproximados,
+        2019-2021 e 2000-2002: Argélia, 2,5 e 8; Arábia Saudita, 3,5 e 4,5;
+        Egito, 5 e 5,5; Emirados Árabes Unidos, 5 e 3; Iraque, 15,5 e 22;
+        Jordânia, 16,5 e 9,5; Kuwait, 2 e 2,5; Líbano, 10,5 e 7,5; Marrocos, 5,5
+        e 6; Omã, 9,5 e 12; Tunísia, 3 e 4; Iêmen, 41 e 26,5.
+    - antes: "Atlas Éditon 2025."
+      descricao: >-
+        Descrição do gráfico: Gráfico de barras “Dependência da importação de
+        cereais”, em porcentagem, no período de 3 anos (2018 a 2020): Síria,
+        29,2%; Irã, 36,6%; Egito, 47,4%; Iraque, 50%; Tunísia, 65,4%; Marrocos,
+        65,7%; Argélia, 73,8%; Omã, 82,2%; Líbia, 90,6%; Líbano, 92,7%; Iêmen,
+        92,8%; Arábia Saudita, 93,7%; Kuwait, 96,2%; Emirados Árabes Unidos,
+        100%; Jordânia, 100%.
+    - antes: "Atlas Éditon 2025."
+      descricao: >-
+        Descrição do gráfico: Gráfico de linhas “Participação do setor agrícola,
+        em porcentagem do PIB”, de 1970 a 2020, eixo vertical de 0 a 30. Valores
+        aproximados. Egito: 23% em 1970, pico de 29% em 1974, cerca de 17% a 19%
+        nos anos 1980, 15% em 2000 e 11% em 2020. Marrocos: 22% em 1970, oscila
+        entre 12% e 18% de 1980 a 2010 e termina em 12%. Irã: 13% em 1970, cai a
+        6% em 1977, sobe a 16% em 1987, fica em torno de 7% nos anos 2000 e
+        volta a 11% em 2020. Iraque: 15% em 1970, 5% em 1979, pico de 20% em
+        1993-1996, cerca de 5% nos anos 2000 e 2010 e 5% em 2020. Iêmen (desde
+        1990): 24% em 1990, cai para 13% em 2005, 10% em 2010 e 4,5% em 2020.
+        Argélia (desde 1990): 25% em 1990, 22% em 2002, 11% em 2010, 9% em 2019
+        e queda para cerca de 2,5% em 2020.
+
+- id: fuvest2027_q057
+  fonte: descricao_llm
+  revisado: nao
+  figuras:
+    - descricao: >-
+        Descrição da imagem: Pintura a óleo de um campo de trigo amarelo-dourado
+        sob um céu azul-escuro e agitado, com duas nuvens claras. Um bando de
+        corvos pretos voa sobre o trigo. Três caminhos de terra avermelhada, com
+        bordas verdes, partem da parte de baixo do quadro: um segue para o
+        fundo, no centro, e os outros vão para a esquerda e para a direita. As
+        pinceladas são grossas, curtas e bem visíveis.
+
+- id: fuvest2027_q068
+  fonte: descricao_llm
+  revisado: nao
+  figuras:
+    - apos: "Texto para as questões de 68 a 70"
+      descricao: >-
+        Descrição da imagem: Desenhos em preto e branco de seis peças de
+        cerâmica, numeradas de 1 a 6: tigelas de vários formatos (1, 2, 4 e 5),
+        um cálice com pé (3) e um vaso bojudo de boca estreita (6). As peças são
+        decoradas com padrões geométricos: faixas de quadrados alternados, como
+        num tabuleiro de xadrez, preenchidos com flores estilizadas de pétalas
+        dispostas em cruz, com pontilhados, com quadriculados ou com
+        zigue-zagues; no vaso 6, flores maiores ocupam a parte central, entre
+        faixas.
+
+- id: fuvest2027_q069
+  fonte: descricao_llm
+  revisado: nao
+  figuras:
+    - apos: "Texto para as questões de 68 a 70"
+      descricao: >-
+        Descrição da imagem: Desenhos em preto e branco de seis peças de
+        cerâmica, numeradas de 1 a 6: tigelas de vários formatos (1, 2, 4 e 5),
+        um cálice com pé (3) e um vaso bojudo de boca estreita (6). As peças são
+        decoradas com padrões geométricos: faixas de quadrados alternados, como
+        num tabuleiro de xadrez, preenchidos com flores estilizadas de pétalas
+        dispostas em cruz, com pontilhados, com quadriculados ou com
+        zigue-zagues; no vaso 6, flores maiores ocupam a parte central, entre
+        faixas.
+
+- id: fuvest2027_q070
+  fonte: descricao_llm
+  revisado: nao
+  figuras:
+    - apos: "Texto para as questões de 68 a 70"
+      descricao: >-
+        Descrição da imagem: Desenhos em preto e branco de seis peças de
+        cerâmica, numeradas de 1 a 6: tigelas de vários formatos (1, 2, 4 e 5),
+        um cálice com pé (3) e um vaso bojudo de boca estreita (6). As peças são
+        decoradas com padrões geométricos: faixas de quadrados alternados, como
+        num tabuleiro de xadrez, preenchidos com flores estilizadas de pétalas
+        dispostas em cruz, com pontilhados, com quadriculados ou com
+        zigue-zagues; no vaso 6, flores maiores ocupam a parte central, entre
+        faixas.
+
+- id: fuvest2027_q072
+  fonte: descricao_llm
+  revisado: nao
+  figuras:
+    - descricao: >-
+        Descrição da imagem: Duas capturas de tela de vídeos de rede social,
+        lado a lado. Na primeira, um homem musculoso, de camiseta cinza justa e
+        bermuda, faz agachamento numa academia com uma barra com pesos apoiada
+        nos ombros; o rosto não aparece. Sobre a imagem, 21,3 mil curtidas e
+        1.666 comentários. Na segunda, uma mulher de top e short bege, com o
+        rosto desfocado, está sentada em um colchonete numa academia. Sobre a
+        imagem, 19,1 mil curtidas, 3.491 comentários e a legenda “Treino pra
+        barriga retinha e sem flacidez”.

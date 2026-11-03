@@ -111,6 +111,25 @@ def test_shared_preamble_and_trailing_text():
     assert [x.text for x in qs[1].preamble] == ["Texto para as questões 2 e 3.", "Texto-base."]
 
 
+def test_end_marker_and_shared_text_before_first_question():
+    from rl_enem.sources.vestibular import FUVEST
+
+    L = [ln("Instruções da capa", 0, x1=200)]
+    L += [ln("Texto para as questões de 01 a 02", 20, x1=150), ln("Texto-base.", 32, x1=80)]
+    L += [ln("{01}", 50, x1=60), ln("Enunciado 1", 62, x1=90)]
+    L += [ln(f"({c}) alt {c}", 74 + 12 * i, x1=90) for i, c in enumerate("ABCDE")]
+    L += [ln("Fonte da canção", 134, x0=176, x1=240)]  # sem recuo de continuação: ainda é (E)
+    L += [ln("#####", 146, x1=60), ln("Texto solto entre questões.", 160, x1=150)]
+    L += [ln("{02}", 180, x1=60), ln("Enunciado 2", 192, x1=90)]
+    L += [ln(f"({c})", 204 + 12 * i, x1=50) for i, c in enumerate("ABCDE")]
+    qs = split_questions(L, FUVEST)
+    assert [x.number for x in qs] == [1, 2]
+    assert [x.text for x in qs[0].preamble] == ["Texto para as questões de 01 a 02", "Texto-base."]
+    assert _parts(qs[0], FUVEST)[1][-1] == "alt E\nFonte da canção"
+    assert [x.text for x in qs[1].preamble] == ["Texto solto entre questões."]
+    assert _parts(qs[1], FUVEST)[1] == [""] * 5  # alternativas só com imagem
+
+
 # Build ------------------------------------------------------------------------
 def test_exclusion_reasons():
     assert exclusion_reason(q(), CFG) is None

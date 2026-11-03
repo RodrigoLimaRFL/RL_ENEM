@@ -51,6 +51,25 @@ def test_enem_2021_font_repair():
     assert "filmación" in q1.statement
 
 
+def test_fuvest_2027():
+    from rl_enem.sources.vestibular import FUVEST, parse_answer_key_column
+
+    prova = _need(RAW / "fuvest" / "2027" / "prova.pdf")
+    key = parse_answer_key_column(_need(RAW / "fuvest" / "2027" / "gabarito.pdf"), "V1")
+    assert "".join(key[n] for n in range(1, 11)) == "EADCCEEDEE"  # gabarito oficial, prova V1
+    assert len(key) == 80
+    qs, errors = parse_exam(prova, key, FUVEST, 2027, "V1", {})
+    assert errors == [] and len(qs) == 80
+    by_n = {x.number: x for x in qs}
+    assert [n for n, x in by_n.items() if x.problems()] == [71]  # alternativas com imagens
+    assert not any(by_n[n].has_figure for n in (14, 18, 19))  # quadros de texto, não figuras
+    assert by_n[44].meta["n_images"] == 3  # página de coluna única com três gráficos
+    assert "Nova Espanha" not in by_n[22].statement  # tabela da Q21 não vaza para a seguinte
+    assert "Atlas Éditon" not in by_n[45].statement
+    for n in (51, 52, 53):
+        assert by_n[n].statement.startswith("Texto para as questões de 51 a 53")
+
+
 def test_unicamp_2027():
     prova = _need(RAW / "unicamp" / "2027" / "F1_2027_Q_Y.pdf")
     key = parse_answer_key_pairs(_text(_need(RAW / "unicamp" / "2027" / "gabarito_2027_QY.pdf")))
