@@ -24,6 +24,7 @@ dev = ["pytest>=8"]
 [project.scripts]
 rl-enem-build = "rl_enem.build:main"
 rl-enem-review = "rl_enem.review:main"
+rl-enem-publish = "rl_enem.publish:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
