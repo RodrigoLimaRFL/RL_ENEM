@@ -62,6 +62,19 @@ Questões do treino quase idênticas a alguma questão de avaliação são remov
 Figuras entram como texto (`Descrição da imagem: ...`) no enunciado. Os campos
 `topic` e `cognitive_demand` serão preenchidos na etapa de rotulagem.
 
+## Publicação no Hugging Face
+
+```bash
+python -m rl_enem.publish
+```
+
+Envia as partições de `data/processed/` (em Parquet) e um cartão do dataset
+para o repositório **privado** `RodrigoLimaRFL/rl-enem`. O teste limpo só serve
+para medir contaminação enquanto não circular publicamente, e parte das fontes
+não declara licença; por isso o script recusa publicar num repositório público
+sem `--public`. `--dry-run` só gera os arquivos em `data/hf/`. Requer
+`hf auth login`.
+
 ## Revisão das descrições de figuras
 
 ```bash
@@ -116,6 +129,7 @@ src/rl_enem/
   pdf_text.py               extração de texto de PDF (colunas, fontes quebradas)
   figures.py                lê, aplica e grava as descrições de figura anotadas
   review.py, review_ui.html interface web local de revisão das descrições
+  publish.py                publica as partições no Hugging Face
   sources/huggingface.py    ENEM Challenge, maritaca-ai/enem, BLUEX
   sources/inep.py           ENEM 2018-2021 dos PDFs oficiais (caderno ledor)
   sources/vestibular.py     Unicamp e Fuvest dos PDFs oficiais
