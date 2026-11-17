@@ -62,6 +62,36 @@ Questões do treino quase idênticas a alguma questão de avaliação são remov
 Figuras entram como texto (`Descrição da imagem: ...`) no enunciado. Os campos
 `topic` e `cognitive_demand` serão preenchidos na etapa de rotulagem.
 
+## Treino e avaliação (máquina com GPU)
+
+Na máquina com a H100 (Linux, Python 3.12):
+
+```bash
+bash scripts/instalar_ambiente.sh      # .venv com PyTorch, vLLM, TRL e PEFT
+source .venv/bin/activate
+cp .env.example .env                   # preencha HF_TOKEN
+python scripts/01_baixar_modelo.py     # Qwen3-14B (~30 GB) e o dataset
+python scripts/02_teste_rapido.py      # ambiente, memória, tamanho das respostas
+python scripts/03_avaliar.py avaliar --nome base
+python scripts/04_treinar.py --variante A
+python scripts/03_avaliar.py checkpoints treinos/grpo_A
+python scripts/03_avaliar.py avaliar --nome grpo_A --adaptador treinos/grpo_A/checkpoint-NNN
+python scripts/03_avaliar.py comparar resultados/base resultados/grpo_A
+```
+
+| Script | O que faz |
+|---|---|
+| `instalar_ambiente.sh` | Escolhe a versão do vLLM/PyTorch pelo driver: o vLLM do PyPI é compilado para CUDA 13 (driver >= 580); com driver de CUDA 12 (ex.: 12.4) usa o vLLM 0.32.0 `+cu129` |
+| `01_baixar_modelo.py` | Baixa o modelo para `MODELOS_DIR` e o dataset privado para o cache |
+| `02_teste_rapido.py` | Confere versões, GPU e driver; mede o tamanho dos prompts; valida o `GRPOConfig`; gera algumas respostas e mostra recompensas, tempo, memória e truncamento |
+| `03_avaliar.py` | `avaliar`: K amostras por questão, dados crus (`amostras.jsonl`), tabelas (CSV e Markdown) e gráficos. `checkpoints`: acurácia na validação de cada checkpoint (parada antecipada). `comparar`: bootstrap pareado e McNemar entre duas avaliações. `relatorio`: refaz tabelas e gráficos |
+| `04_treinar.py` | GRPO com LoRA (TRL, vLLM colocado na mesma GPU) numa das variantes de recompensa A-D |
+
+Caminhos e o token ficam no `.env` (modelo em `.env.example`); os
+hiperparâmetros, em `configs/rl.yaml`. O prompt, a leitura da resposta
+("Resposta: X" depois do raciocínio) e as recompensas estão em
+`src/rl_enem/rl/` e são os mesmos na avaliação e no treino.
+
 ## Publicação no Hugging Face
 
 ```bash
@@ -130,6 +160,8 @@ src/rl_enem/
   figures.py                lê, aplica e grava as descrições de figura anotadas
   review.py, review_ui.html interface web local de revisão das descrições
   publish.py                publica as partições no Hugging Face
+  rl/                       prompt, leitura da resposta, recompensas, métricas, relatórios
+scripts/                    instalação, download, teste rápido, avaliação e treino (GPU)
   sources/huggingface.py    ENEM Challenge, maritaca-ai/enem, BLUEX
   sources/inep.py           ENEM 2018-2021 dos PDFs oficiais (caderno ledor)
   sources/vestibular.py     Unicamp e Fuvest dos PDFs oficiais

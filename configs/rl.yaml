@@ -1,0 +1,86 @@
+# Hiperparâmetros de avaliação e treino (GRPO) do Qwen3-14B numa H100 de 80 GB.
+# Caminhos e segredos ficam no .env (ver .env.example).
+#
+# Valores marcados "a calibrar" são palpites iniciais: o 02_teste_rapido.py mede
+# o tamanho das respostas e o uso de memória para ajustá-los, e os pesos das
+# recompensas devem ser calibrados na validação (proposta, Seção 3.5).
+
+semente: 42
+
+# Modo de raciocínio do Qwen3 (enable_thinking no chat template).
+pensamento: true
+
+# Amostragem recomendada no cartão do Qwen3-14B para o modo com raciocínio
+# (temperature 0.6, top_p 0.95, top_k 20, min_p 0; nada de decodificação gulosa).
+amostragem: &amostragem
+  temperature: 0.6
+  top_p: 0.95
+  top_k: 20
+  min_p: 0.0
+
+avaliacao:
+  <<: *amostragem
+  amostras: 8                 # K respostas por questão (proposta: pelo menos 8)
+  max_tokens: 8192            # a calibrar com o teste rápido (taxa de truncamento)
+  max_model_len: 10240        # prompt mais longo (1.596 tokens, test_clean) + max_tokens
+  gpu_memory_utilization: 0.90
+  particoes: [val, test, test_clean]
+
+# Escolha do checkpoint (parada antecipada pela acurácia na validação).
+checkpoints:
+  particao: val
+  amostras: 4
+
+recompensas:
+  formato: 0.1                # variante B: bônus pelo formato "Resposta: X" (a calibrar)
+  comprimento:                # variante C: penalidade linear até -peso no limite de tokens
+    peso: 0.2                 # a calibrar
+    inicio: 0.75              # fração de max_completion_length em que a penalidade começa
+  idioma: 0.1                 # variante D: bônus se o raciocínio está em português (a calibrar)
+
+treino:
+  epocas: 2                   # cada época é uma cópia do treino com alternativas embaralhadas
+  limite_questoes: null       # use um número pequeno para depurar
+
+lora:                         # peft.LoraConfig
+  r: 16                       # proposta: entre 1 e 32 (documentação da TRL)
+  lora_alpha: 32
+  lora_dropout: 0.0
+  target_modules: all-linear
+  task_type: CAUSAL_LM
+
+# Repassado sem alterações ao trl.GRPOConfig: um nome inválido falha na hora,
+# e o 02_teste_rapido.py já constrói o GRPOConfig para conferir.
+grpo:
+  # 8 questões × 8 respostas = 64 respostas por passo de otimização
+  num_generations: 8
+  per_device_train_batch_size: 4
+  gradient_accumulation_steps: 16
+  num_train_epochs: 1         # as épocas vêm das cópias embaralhadas (treino.epocas)
+  learning_rate: 1.0e-5       # LoRA em RL: ~10x o usado em ajuste completo (a calibrar)
+  lr_scheduler_type: constant_with_warmup
+  warmup_steps: 10
+  max_completion_length: 4096 # proposta: 4.096 (valor do exemplo da TRL; a calibrar)
+  temperature: 0.6
+  top_p: 0.95
+  top_k: 20
+  min_p: 0.0
+  loss_type: grpo             # a proposta descreve o GRPO original; a TRL usa "dapo" por padrão
+  beta: 0.0                   # sem termo de KL (padrão da TRL); com LoRA, beta > 0 não custa memória extra
+  scale_rewards: group
+  mask_truncated_completions: false  # respostas truncadas recebem 0 e contam na perda
+  use_vllm: true
+  vllm_mode: colocate
+  vllm_gpu_memory_utilization: 0.45  # pesos do vLLM (~30 GB) + cache; a calibrar
+  vllm_enable_sleep_mode: true       # libera a memória do vLLM durante a otimização
+  vllm_max_model_length: 6144        # prompt mais longo do treino (1.039) + max_completion_length
+  gradient_checkpointing: true
+  bf16: true
+  model_init_kwargs:
+    dtype: bfloat16
+    attn_implementation: sdpa
+  logging_steps: 1
+  log_completions: true
+  save_strategy: steps
+  save_steps: 25
+  report_to: none             # "wandb" ou "tensorboard" para acompanhar online

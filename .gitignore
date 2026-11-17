@@ -23,3 +23,10 @@ arxiv/*.fdb_latexmk
 
 # Configuração local do Claude Code
 .claude/
+
+# Treino e avaliação
+.env
+.venv/
+modelos/
+resultados/
+treinos/
