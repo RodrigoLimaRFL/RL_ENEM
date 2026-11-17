@@ -1,0 +1,150 @@
+import json
+import random
+
+import pytest
+
+from rl_enem.rl.metrics import bootstrap_ci, majority, mcnemar_exact, paired_bootstrap, pass_at_k
+from rl_enem.rl.parsing import parse
+from rl_enem.rl.prompt import make_item, user_message
+from rl_enem.rl.rewards import RewardConfig, components, length_penalty, total, trl_reward_funcs
+
+Q = {"id": "x", "statement": "Enunciado.", "alternatives": ["um", "dois", "três", "quatro", "cinco"],
+     "answer": "C"}
+CFG = RewardConfig(format_bonus=0.1, length_weight=0.2, length_start=0.75, language_bonus=0.1, max_tokens=1000)
+
+
+# Prompt -------------------------------------------------------------------------
+def test_shuffle_keeps_the_correct_alternative():
+    for seed in range(20):
+        it = make_item(Q, random.Random(seed))
+        assert it.alternatives[ord(it.answer) - 65] == "três"
+        assert sorted(it.alternatives) == sorted(Q["alternatives"])
+    assert make_item(Q).alternatives == Q["alternatives"] and make_item(Q).answer == "C"
+
+
+def test_user_message_lists_lettered_alternatives():
+    msg = user_message(make_item(Q))
+    assert "Enunciado." in msg and "C) três" in msg and "Resposta: X" in msg
+
+
+# Leitura da resposta -------------------------------------------------------------
+def test_parse_reads_answer_after_thinking_only():
+    out = "<think>\nTalvez Resposta: A? Não.\n</think>\n\nA alternativa certa é a C.\nResposta: C"
+    p = parse(out, 5)
+    assert p.closed and p.letter == "C" and p.format_ok
+    assert "Talvez" in p.thinking and "Talvez" not in p.content
+
+
+def test_parse_truncated_has_no_answer():
+    p = parse("<think>\nVou pensar... Resposta: B", 5)
+    assert not p.closed and p.letter is None and not p.format_ok
+
+
+@pytest.mark.parametrize("content,letter,ok", [
+    ("Resposta: D", "D", True),
+    ("**Resposta:** (D)", "D", False),        # aceita a letra, mas não é o formato pedido
+    ("Resposta: D.", "D", True),
+    ("Resposta: E", None, False),             # questão de 4 alternativas
+    ("A resposta a ser dada é B", None, False),
+    ("Resposta: A\nResposta: B", "B", False),  # vale a última; duas respostas não seguem o formato
+])
+def test_parse_answer_variants(content, letter, ok):
+    p = parse(f"<think>x</think>\n{content}", 4)
+    assert p.letter == letter and p.format_ok == ok
+
+
+def test_parse_without_thinking_mode():
+    p = parse("Resposta: B", 5, thinking=False)
+    assert p.closed and p.letter == "B" and p.format_ok
+
+
+# Recompensas --------------------------------------------------------------------
+def test_length_penalty_is_linear_after_start():
+    assert length_penalty(700, CFG) == 0.0
+    assert length_penalty(1000, CFG) == pytest.approx(-0.2)
+    assert length_penalty(875, CFG) == pytest.approx(-0.1)
+
+
+def test_variant_totals():
+    good = "<think>\nVou analisar cada alternativa com cuidado e comparar os argumentos do texto.\n</think>\n\nResposta: C"
+    parts = components(good, 900, "C", 5, CFG)
+    assert parts["acerto"] == 1 and parts["formato"] == 0.1 and parts["idioma"] == 0.1
+    assert total(parts, "A") == 1
+    assert total(parts, "B") == pytest.approx(1.1)
+    assert total(parts, "C") == pytest.approx(1.1 + length_penalty(900, CFG))
+    assert total(parts, "D") == pytest.approx(total(parts, "C") + 0.1)
+
+
+def test_trl_reward_funcs_match_components():
+    comps = ["<think>\nLet me analyze each option carefully before deciding.\n</think>\n\nResposta: C",
+             "<think>\nVou pensar com calma sobre o texto e as alternativas.\n</think>\n\nResposta: B",
+             "<think>\nsem fim"]
+    funcs = trl_reward_funcs("D", CFG)
+    assert [f.__name__ for f in funcs] == ["acerto", "formato", "comprimento", "idioma"]
+    kw = dict(prompts=["p"] * 3, completions=comps, completion_ids=[[0] * 10, [0] * 900, [0] * 1000],
+              answer=["C", "C", "C"], n_alternatives=[5, 5, 5], trainer_state=None)
+    values = [f(**kw) for f in funcs]
+    assert values[0] == [1.0, 0.0, 0.0]
+    assert values[1] == [0.1, 0.1, 0.0]
+    assert values[2][0] == 0.0 and values[2][2] == pytest.approx(-0.2)
+    assert values[3] == [0.0, 0.1, 0.1]  # raciocínio truncado, mas em português, também ganha o bônus
+    assert len(trl_reward_funcs("A", CFG)) == 1
+
+
+# Métricas -----------------------------------------------------------------------
+def test_pass_at_k_and_majority():
+    assert pass_at_k(8, 0, 1) == 0 and pass_at_k(8, 8, 1) == 1
+    assert pass_at_k(8, 2, 1) == pytest.approx(0.25)
+    assert pass_at_k(8, 1, 8) == 1
+    assert majority(["A", "B", "B", None, "A"]) == "A"  # empate: a que apareceu primeiro
+    assert majority([None, None]) is None
+
+
+def test_bootstrap_and_paired_tests():
+    mean, lo, hi = bootstrap_ci([0, 1] * 50)
+    assert mean == 0.5 and lo < 0.5 < hi
+    same = paired_bootstrap([0.5] * 40, [0.5] * 40)
+    assert same["diff"] == 0 and same["p"] == 1.0
+    better = paired_bootstrap([0.0] * 40, [1.0] * 30 + [0.0] * 10)
+    assert better["diff"] == pytest.approx(0.75) and better["p"] < 0.01
+    assert mcnemar_exact([True] * 10, [True] * 10)["p"] == 1.0
+    mc = mcnemar_exact([False] * 12, [True] * 12)
+    assert mc["so_b"] == 12 and mc["p"] < 0.001
+
+
+# Relatório ----------------------------------------------------------------------
+def _fake_run(path, acc, seed):
+    rng = random.Random(seed)
+    path.mkdir(parents=True)
+    with (path / "amostras.jsonl").open("w", encoding="utf-8") as f:
+        for split in ("val", "test_clean"):
+            for i in range(30):
+                for k in range(4):
+                    letter = "A" if rng.random() < acc else rng.choice(["B", "C", None])
+                    f.write(json.dumps({
+                        "run": path.name, "split": split, "id": f"{split}_{i}", "exam": "ENEM", "year": 2020,
+                        "area": ["linguagens", "humanas"][i % 2], "subjects": ["historia"] if i % 2 else [],
+                        "has_figure": i % 3 == 0, "foreign_language": None, "figure_description_source": None,
+                        "n_alternatives": 5, "order": [0, 1, 2, 3, 4], "answer": "A", "sample": k,
+                        "prompt_tokens": 300, "n_tokens": rng.randint(200, 1000), "finish_reason": "stop",
+                        "truncated": False, "closed": True, "letter": letter, "correct": letter == "A",
+                        "format_ok": True, "lang": rng.choice(["pt", "en"]), "completion": "..."}) + "\n")
+    (path / "config.json").write_text(json.dumps({"nome": path.name, "modelo": "m", "amostras": 4,
+                                                  "max_tokens": 1000}), encoding="utf-8")
+
+
+def test_report_and_comparison(tmp_path):
+    pytest.importorskip("matplotlib")
+    from rl_enem.rl.report import compare, write_report
+
+    _fake_run(tmp_path / "base", 0.4, 1)
+    _fake_run(tmp_path / "treinado", 0.8, 2)
+    tables = write_report(tmp_path / "base")
+    write_report(tmp_path / "treinado")
+    assert set(tables["resumo"]["split"]) == {"val", "test_clean"}
+    assert (tables["curvas_k"].groupby("split")["pass_at_k"].diff().dropna() >= -1e-9).all()
+    for png in ("acuracia_por_particao", "curvas_k", "tamanho_respostas", "acuracia_por_area", "idioma_raciocinio"):
+        assert (tmp_path / "base" / "graficos" / f"{png}.png").exists()
+    assert (tmp_path / "base" / "tabelas.md").read_text(encoding="utf-8").startswith("# Avaliação: base")
+    res = compare(tmp_path / "base", tmp_path / "treinado", tmp_path / "cmp")
+    assert (res["diferenca"] > 0).all() and (tmp_path / "cmp" / "comparacao.png").exists()

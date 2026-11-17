@@ -21,6 +21,12 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+# avaliação e treino (o PyTorch/vLLM/TRL com CUDA: scripts/instalar_ambiente.sh)
+rl = [
+    "python-dotenv>=1.0",
+    "matplotlib>=3.8",
+    "lingua-language-detector>=2.0",
+]
 
 [project.scripts]
 rl-enem-build = "rl_enem.build:main"
