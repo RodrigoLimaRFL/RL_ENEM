@@ -1,8 +1,9 @@
 # Hiperparâmetros de avaliação e treino (GRPO) do Qwen3-14B numa H100 de 80 GB.
 # Caminhos e segredos ficam no .env (ver .env.example).
 #
-# Valores marcados "a calibrar" são palpites iniciais: o 02_teste_rapido.py mede
-# o tamanho das respostas e o uso de memória para ajustá-los, e os pesos das
+# Valores marcados "a calibrar" são palpites iniciais. O 02_teste_rapido.py mede
+# o tamanho das respostas e o uso de memória no servidor e grava os valores em
+# configs/rl.calibrado.yaml, aplicado por cima deste arquivo. Os pesos das
 # recompensas devem ser calibrados na validação (proposta, Seção 3.5).
 
 semente: 42
