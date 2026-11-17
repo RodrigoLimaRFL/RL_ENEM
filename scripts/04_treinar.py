@@ -31,6 +31,9 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+import yaml
+
+from rl_enem.rl.calibration import deep_merge
 from rl_enem.rl.config import load_config, load_settings
 from rl_enem.rl.data import load_split
 from rl_enem.rl.prompt import make_item, render
@@ -91,10 +94,15 @@ def main() -> None:
     ap.add_argument("--max-passos", type=int, help="interrompe após N passos (ensaio)")
     ap.add_argument("--limite", type=int, help="usa só N questões do treino")
     ap.add_argument("--retomar", help="checkpoint para retomar o treino")
+    ap.add_argument("--sobrepor", help="YAML aplicado por cima da configuração (usado na calibração)")
     args = ap.parse_args()
 
     s = load_settings(model=args.modelo)
     cfg = load_config(s.config_path)
+    if cfg.get("_calibracao"):
+        print(f"Usando a calibração de {cfg['_calibracao']}")
+    if args.sobrepor:
+        cfg = deep_merge(cfg, yaml.safe_load(Path(args.sobrepor).read_text(encoding="utf-8")))
     seed = args.semente if args.semente is not None else cfg["semente"]
     name = args.nome or f"grpo_{args.variante}"
     out = s.runs_dir / name

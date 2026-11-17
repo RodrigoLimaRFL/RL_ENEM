@@ -82,5 +82,17 @@ def load_settings(env_file: str | Path = ".env", model: str | None = None) -> Se
     )
 
 
-def load_config(path: Path) -> dict:
-    return yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+def load_config(path: Path, calibrated: bool = True) -> dict:
+    """YAML de hiperparâmetros, com a calibração do servidor por cima, se houver.
+
+    A calibração (``<config>.calibrado.yaml``, gerada pelo 02_teste_rapido.py)
+    fica registrada em ``cfg["_calibracao"]``.
+    """
+    from .calibration import calibration_path, deep_merge
+
+    cfg = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    cal = calibration_path(path)
+    if calibrated and cal.exists():
+        cfg = deep_merge(cfg, yaml.safe_load(cal.read_text(encoding="utf-8")) or {})
+        cfg["_calibracao"] = str(cal)
+    return cfg

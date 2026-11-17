@@ -112,6 +112,48 @@ def test_bootstrap_and_paired_tests():
     assert mc["so_b"] == 12 and mc["p"] < 0.001
 
 
+# Calibração ---------------------------------------------------------------------
+def test_choose_length_picks_smallest_rung_within_target():
+    from rl_enem.rl.calibration import choose_length, shorter, truncation_rate
+
+    lengths = [1500] * 90 + [3500] * 8 + [16384] * 2  # 2 respostas cortadas no teto
+    assert truncation_rate(lengths, 4096) == pytest.approx(0.02)
+    assert choose_length(lengths, 16384, 0.05) == (4096, pytest.approx(0.02), True)
+    assert choose_length(lengths, 16384, 0.01) == (16384, pytest.approx(0.02), False)  # nem o teto basta
+    assert choose_length(lengths, 16384, 0.01, max_allowed=8192)[0] == 8192
+    assert shorter(4096) == 3072 and shorter(1024) is None
+
+
+def test_memory_candidates_keep_completions_per_step():
+    from rl_enem.rl.calibration import COMPLETIONS_PER_STEP, MEMORY_CANDIDATES, candidate_overrides, is_oom
+
+    for util, batch in MEMORY_CANDIDATES:
+        o = candidate_overrides(util, batch)
+        assert o["per_device_train_batch_size"] * o["gradient_accumulation_steps"] == COMPLETIONS_PER_STEP
+    assert [u for u, _ in MEMORY_CANDIDATES] == sorted((u for u, _ in MEMORY_CANDIDATES), reverse=True)
+    assert is_oom("torch.OutOfMemoryError: CUDA out of memory. Tried to allocate")
+    assert is_oom("ValueError: No available memory for the cache blocks.")
+    assert not is_oom("KeyError: 'qwen3'")
+
+
+def test_calibration_overlay_is_applied_on_load(tmp_path):
+    from rl_enem.rl.calibration import calibration_path, write_calibration
+    from rl_enem.rl.config import load_config
+
+    base = tmp_path / "rl.yaml"
+    base.write_text("grpo:\n  max_completion_length: 4096\n  beta: 0.0\navaliacao:\n  max_tokens: 8192\n",
+                    encoding="utf-8")
+    assert load_config(base)["grpo"]["max_completion_length"] == 4096
+    cal = calibration_path(base)
+    assert cal.name == "rl.calibrado.yaml"
+    write_calibration(cal, {"grpo": {"max_completion_length": 6144}}, ["GPU: teste"])
+    cfg = load_config(base)
+    assert cfg["grpo"] == {"max_completion_length": 6144, "beta": 0.0}
+    assert cfg["avaliacao"]["max_tokens"] == 8192 and cfg["_calibracao"] == str(cal)
+    assert load_config(base, calibrated=False)["grpo"]["max_completion_length"] == 4096
+    assert cal.read_text(encoding="utf-8").startswith("# Gerado por scripts/02_teste_rapido.py")
+
+
 # Relatório ----------------------------------------------------------------------
 def _fake_run(path, acc, seed):
     rng = random.Random(seed)

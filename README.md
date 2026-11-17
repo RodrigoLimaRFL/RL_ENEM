@@ -71,7 +71,7 @@ bash scripts/instalar_ambiente.sh      # .venv com PyTorch, vLLM, TRL e PEFT
 source .venv/bin/activate
 cp .env.example .env                   # preencha HF_TOKEN
 python scripts/01_baixar_modelo.py     # Qwen3-14B (~30 GB) e o dataset
-python scripts/02_teste_rapido.py      # ambiente, memória, tamanho das respostas
+python scripts/02_teste_rapido.py      # ambiente e calibração (~1 h)
 python scripts/03_avaliar.py avaliar --nome base
 python scripts/04_treinar.py --variante A
 python scripts/03_avaliar.py checkpoints treinos/grpo_A
@@ -83,7 +83,7 @@ python scripts/03_avaliar.py comparar resultados/base resultados/grpo_A
 |---|---|
 | `instalar_ambiente.sh` | Escolhe a versão do vLLM/PyTorch pelo driver: o vLLM do PyPI é compilado para CUDA 13 (driver >= 580); com driver de CUDA 12 (ex.: 12.4) usa o vLLM 0.32.0 `+cu129` |
 | `01_baixar_modelo.py` | Baixa o modelo para `MODELOS_DIR` e o dataset privado para o cache |
-| `02_teste_rapido.py` | Confere versões, GPU e driver; mede o tamanho dos prompts; valida o `GRPOConfig`; gera algumas respostas e mostra recompensas, tempo, memória e truncamento |
+| `02_teste_rapido.py` | Confere versões, GPU e driver e valida o `GRPOConfig`; mede o tamanho das respostas e calibra o limite de tokens e o uso de memória (ver abaixo); estima a duração de cada treino |
 | `03_avaliar.py` | `avaliar`: K amostras por questão, dados crus (`amostras.jsonl`), tabelas (CSV e Markdown) e gráficos. `checkpoints`: acurácia na validação de cada checkpoint (parada antecipada). `comparar`: bootstrap pareado e McNemar entre duas avaliações. `relatorio`: refaz tabelas e gráficos |
 | `04_treinar.py` | GRPO com LoRA (TRL, vLLM colocado na mesma GPU) numa das variantes de recompensa A-D |
 
@@ -91,6 +91,28 @@ Caminhos e o token ficam no `.env` (modelo em `.env.example`); os
 hiperparâmetros, em `configs/rl.yaml`. O prompt, a leitura da resposta
 ("Resposta: X" depois do raciocínio) e as recompensas estão em
 `src/rl_enem/rl/` e são os mesmos na avaliação e no treino.
+
+### Calibração no servidor
+
+O `02_teste_rapido.py` ajusta, na própria máquina, os valores que dependem do
+modelo e da GPU:
+
+* **Tamanho das respostas:** gera 4 respostas para 32 questões do treino e 16
+  da validação com teto de 16.384 tokens e escolhe o menor limite (em degraus
+  de 1.024 a 16.384) que corta no máximo 5% das respostas no treino
+  (`grpo.max_completion_length`, até 8.192) e 1% na avaliação
+  (`avaliacao.max_tokens`). Os `max_model_len` seguem do prompt mais longo.
+* **Memória:** roda 2 passos de treino de verdade, em processos separados, com
+  as respostas forçadas ao limite (pior caso), testando a fração da GPU do vLLM
+  e o micro-lote do mais rápido ao mais conservador (sempre 64 respostas por
+  passo). Fica com o primeiro que não estoura; se nenhum couber, reduz o limite
+  de tokens um degrau e tenta de novo.
+
+O resultado vai para `configs/rl.calibrado.yaml` (fora do git), que o
+`03_avaliar.py` e o `04_treinar.py` aplicam por cima de `configs/rl.yaml` e
+registram em cada execução. O relatório fica em
+`resultados/teste_rapido/relatorio.md`. Para refazer, rode o teste de novo;
+para voltar aos valores do `rl.yaml`, apague o arquivo calibrado.
 
 ## Publicação no Hugging Face
 

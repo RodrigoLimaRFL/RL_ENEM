@@ -76,7 +76,8 @@ def cmd_avaliar(args, s, cfg) -> None:
         "adaptador": args.adaptador, "dataset": s.dataset, "dataset_revisao": s.dataset_revision,
         "particoes": splits, "amostras": k, "max_tokens": max_tokens, "pensamento": cfg["pensamento"],
         "amostragem": {x: ev[x] for x in ("temperature", "top_p", "top_k", "min_p")},
-        "semente": cfg["semente"], "limite": args.limite, "inicio": datetime.now().isoformat(timespec="seconds"),
+        "semente": cfg["semente"], "limite": args.limite, "calibracao": cfg.get("_calibracao"),
+        "inicio": datetime.now().isoformat(timespec="seconds"),
         "versoes": _versions(),
     }
     tokenizer = load_tokenizer(s.model_path, s.model_revision)
@@ -206,6 +207,8 @@ def main() -> None:
         print(f"\nResultados em {out}")
         return
     cfg = load_config(s.config_path)
+    if cfg.get("_calibracao"):
+        print(f"Usando a calibração de {cfg['_calibracao']}")
     {"avaliar": cmd_avaliar, "checkpoints": cmd_checkpoints}[args.cmd](args, s, cfg)
 
 
