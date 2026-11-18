@@ -64,29 +64,34 @@ Figuras entram como texto (`Descrição da imagem: ...`) no enunciado. Os campos
 
 ## Treino e avaliação (máquina com GPU)
 
-O passo a passo completo, com o que conferir em cada etapa e os problemas
-comuns, está em [`scripts/README.md`](scripts/README.md). Para rodar tudo de
-uma vez, parando no primeiro erro e retomando de onde parou:
+A pasta [`scripts/`](scripts/) é autossuficiente: é ela que vai para a
+máquina com a GPU, sem o resto do repositório (código em `scripts/enem_rl/`,
+hiperparâmetros em `scripts/configs/rl.yaml`, dependências em
+`scripts/requirements.txt`). O passo a passo completo, com o que conferir em
+cada etapa e os problemas comuns, está em
+[`scripts/README.md`](scripts/README.md). Para rodar tudo de uma vez, parando
+no primeiro erro e retomando de onde parou:
 
 ```bash
-cp .env.example .env                   # preencha HF_TOKEN
-ENSAIO=1 bash run.sh                   # fluxo completo com poucas questões
-bash run.sh                            # experimento completo
+scp -r scripts usuario@servidor:~/rl_enem   # depois, no servidor:
+cd ~/rl_enem
+cp .env.example .env                        # preencha HF_TOKEN
+ENSAIO=1 bash run.sh                        # fluxo completo com poucas questões
+bash run.sh                                 # experimento completo
 ```
 
-Etapa por etapa, na máquina com a H100 (Linux, Python 3.12):
+Etapa por etapa, dentro da pasta `scripts/` no servidor (Linux, Python 3.12):
 
 ```bash
-bash scripts/instalar_ambiente.sh      # .venv com PyTorch, vLLM, TRL e PEFT
+bash instalar_ambiente.sh      # .venv com PyTorch, vLLM, TRL e PEFT
 source .venv/bin/activate
-cp .env.example .env                   # preencha HF_TOKEN
-python scripts/01_baixar_modelo.py     # Qwen3-14B (~30 GB) e o dataset
-python scripts/02_teste_rapido.py      # ambiente e calibração (~1 h)
-python scripts/03_avaliar.py avaliar --nome base
-python scripts/04_treinar.py --variante A
-python scripts/03_avaliar.py checkpoints treinos/grpo_A
-python scripts/03_avaliar.py avaliar --nome grpo_A --adaptador treinos/grpo_A/checkpoint-NNN
-python scripts/03_avaliar.py comparar resultados/base resultados/grpo_A
+python 01_baixar_modelo.py     # Qwen3-14B (~30 GB) e o dataset
+python 02_teste_rapido.py      # ambiente e calibração (~1 h)
+python 03_avaliar.py avaliar --nome base
+python 04_treinar.py --variante A
+python 03_avaliar.py checkpoints treinos/grpo_A
+python 03_avaliar.py avaliar --nome grpo_A --adaptador treinos/grpo_A/checkpoint-NNN
+python 03_avaliar.py comparar resultados/base resultados/grpo_A
 ```
 
 | Script | O que faz |
@@ -97,10 +102,12 @@ python scripts/03_avaliar.py comparar resultados/base resultados/grpo_A
 | `03_avaliar.py` | `avaliar`: K amostras por questão, dados crus (`amostras.jsonl`), tabelas (CSV e Markdown) e gráficos. `checkpoints`: acurácia na validação de cada checkpoint (parada antecipada). `comparar`: bootstrap pareado e McNemar entre duas avaliações. `relatorio`: refaz tabelas e gráficos |
 | `04_treinar.py` | GRPO com LoRA (TRL, vLLM colocado na mesma GPU) numa das variantes de recompensa A-D |
 
-Caminhos e o token ficam no `.env` (modelo em `.env.example`); os
-hiperparâmetros, em `configs/rl.yaml`. O prompt, a leitura da resposta
-("Resposta: X" depois do raciocínio) e as recompensas estão em
-`src/rl_enem/rl/` e são os mesmos na avaliação e no treino.
+Caminhos e o token ficam em `scripts/.env` (modelo em
+`scripts/.env.example`); os hiperparâmetros, em `scripts/configs/rl.yaml`. O
+prompt, a leitura da resposta ("Resposta: X" depois do raciocínio) e as
+recompensas estão em `scripts/enem_rl/` e são os mesmos na avaliação e no
+treino. Os testes locais (`python -m pytest`) importam esse pacote de
+`scripts/`.
 
 ### Calibração no servidor
 
@@ -118,10 +125,10 @@ modelo e da GPU:
   passo). Fica com o primeiro que não estoura; se nenhum couber, reduz o limite
   de tokens um degrau e tenta de novo.
 
-O resultado vai para `configs/rl.calibrado.yaml` (fora do git), que o
+O resultado vai para `scripts/configs/rl.calibrado.yaml` (fora do git), que o
 `03_avaliar.py` e o `04_treinar.py` aplicam por cima de `configs/rl.yaml` e
 registram em cada execução. O relatório fica em
-`resultados/teste_rapido/relatorio.md`. Para refazer, rode o teste de novo;
+`scripts/resultados/teste_rapido/relatorio.md`. Para refazer, rode o teste de novo;
 para voltar aos valores do `rl.yaml`, apague o arquivo calibrado.
 
 ## Publicação no Hugging Face
@@ -192,11 +199,14 @@ src/rl_enem/
   figures.py                lê, aplica e grava as descrições de figura anotadas
   review.py, review_ui.html interface web local de revisão das descrições
   publish.py                publica as partições no Hugging Face
-  rl/                       prompt, leitura da resposta, recompensas, métricas, relatórios
   sources/huggingface.py    ENEM Challenge, maritaca-ai/enem, BLUEX
   sources/inep.py           ENEM 2018-2021 dos PDFs oficiais (caderno ledor)
   sources/vestibular.py     Unicamp e Fuvest dos PDFs oficiais
-scripts/                    instalação, download, teste rápido, avaliação e treino (GPU)
-run.sh                      roda todas as etapas em sequência, parando no primeiro erro
+scripts/                    pasta autossuficiente para a GPU (vai sozinha para o servidor)
+  run.sh                    roda todas as etapas em sequência, parando no primeiro erro
+  instalar_ambiente.sh      cria o .venv (requirements.txt + PyTorch/vLLM/TRL/PEFT)
+  01_ ... 04_*.py           download, teste rápido e calibração, avaliação, treino
+  enem_rl/                  prompt, leitura da resposta, recompensas, métricas, relatórios
+  configs/rl.yaml           hiperparâmetros
 tests/
 ```

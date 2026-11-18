@@ -1,8 +1,8 @@
 #!/usr/bin/env python
 """Baixa o modelo-base e o dataset para a máquina de treino.
 
-    python scripts/01_baixar_modelo.py
-    python scripts/01_baixar_modelo.py --modelo Qwen/Qwen3-0.6B   # modelo pequeno para depurar
+    python 01_baixar_modelo.py
+    python 01_baixar_modelo.py --modelo Qwen/Qwen3-0.6B   # modelo pequeno para depurar
 
 Lê do .env: HF_TOKEN, MODELO, MODELO_REVISAO, MODELOS_DIR, DATASET,
 DATASET_REVISAO. O modelo vai para MODELOS_DIR/<org>__<nome> (os outros scripts
@@ -18,8 +18,8 @@ from pathlib import Path
 
 from huggingface_hub import HfApi, snapshot_download
 
-from rl_enem.rl.config import load_settings
-from rl_enem.rl.data import SPLITS, load_split
+from enem_rl.config import load_settings
+from enem_rl.data import SPLITS, load_split
 
 WEIGHT_FILES = ["*.json", "*.safetensors", "*.txt", "*.model", "*.tiktoken", "merges.txt", "vocab.json"]
 

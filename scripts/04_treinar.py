@@ -1,12 +1,12 @@
 #!/usr/bin/env python
 """Treino GRPO com LoRA (TRL) numa variante de recompensa.
 
-    python scripts/04_treinar.py --variante A
-    python scripts/04_treinar.py --variante D --nome grpo_D_s2 --semente 2
-    python scripts/04_treinar.py --variante A --max-passos 5 --limite 40   # ensaio curto
-    python scripts/04_treinar.py --variante A --retomar treinos/grpo_A/checkpoint-50
+    python 04_treinar.py --variante A
+    python 04_treinar.py --variante D --nome grpo_D_s2 --semente 2
+    python 04_treinar.py --variante A --max-passos 5 --limite 40   # ensaio curto
+    python 04_treinar.py --variante A --retomar treinos/grpo_A/checkpoint-50
 
-Variantes (src/rl_enem/rl/rewards.py): A = acerto; B = A + formato;
+Variantes (enem_rl/rewards.py): A = acerto; B = A + formato;
 C = B − comprimento; D = C + raciocínio em português.
 
 O treino usa a partição ``train`` com uma cópia por época (treino.epocas no
@@ -21,7 +21,7 @@ Saídas em TREINOS_DIR/<nome>/: checkpoints (adaptadores LoRA) a cada
 grpo.save_steps passos, o adaptador final em ``final/``, ``treino.json``
 (configuração, versões, tempo), ``historico.jsonl`` (métricas por passo) e
 ``curvas_treino.png``. Para escolher o checkpoint pela validação:
-``python scripts/03_avaliar.py checkpoints TREINOS_DIR/<nome>``.
+``python 03_avaliar.py checkpoints TREINOS_DIR/<nome>``.
 """
 
 from __future__ import annotations
@@ -30,19 +30,18 @@ import argparse
 import importlib.metadata as md
 import json
 import random
-import subprocess
 import time
 from datetime import datetime
 from pathlib import Path
 
 import yaml
 
-from rl_enem.rl.calibration import deep_merge
-from rl_enem.rl.config import load_config, load_settings
-from rl_enem.rl.data import dataset_commit, load_split, model_commit
-from rl_enem.rl.generation import MODEL_LEN_MARGIN, load_tokenizer
-from rl_enem.rl.prompt import make_item, render
-from rl_enem.rl.rewards import VARIANTS, RewardConfig, trl_reward_funcs
+from enem_rl.calibration import deep_merge
+from enem_rl.config import code_version, load_config, load_settings
+from enem_rl.data import dataset_commit, load_split, model_commit
+from enem_rl.generation import MODEL_LEN_MARGIN, load_tokenizer
+from enem_rl.prompt import make_item, render
+from enem_rl.rewards import VARIANTS, RewardConfig, trl_reward_funcs
 
 
 def build_dataset(questions: list[dict], tokenizer, epochs: int, seed: int, thinking: bool):
@@ -159,11 +158,7 @@ def main() -> None:
         "inicio": datetime.now().isoformat(timespec="seconds"),
         "versoes": {p: md.version(p) for p in ("torch", "vllm", "trl", "peft", "transformers")},
     }
-    try:
-        meta["git"] = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True,
-                                     text=True, check=True).stdout.strip()
-    except (OSError, subprocess.CalledProcessError):
-        meta["git"] = None
+    meta["codigo"] = code_version()
     (out / "treino.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"Treino {name}: variante {args.variante}, {len(questions)} questões × "
           f"{cfg['treino']['epocas']} épocas = {len(dataset)} prompts")

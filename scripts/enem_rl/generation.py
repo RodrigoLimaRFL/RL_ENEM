@@ -2,7 +2,7 @@
 
 Cada linha devolvida por :func:`generate` é uma amostra (questão × repetição)
 com o texto gerado, a letra lida, se acertou e metadados da questão — o "dado
-cru" que :mod:`rl_enem.rl.report` resume em tabelas e gráficos.
+cru" que :mod:`enem_rl.report` resume em tabelas e gráficos.
 """
 
 from __future__ import annotations

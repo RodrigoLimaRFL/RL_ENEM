@@ -3,10 +3,10 @@ import random
 
 import pytest
 
-from rl_enem.rl.metrics import bootstrap_ci, majority, mcnemar_exact, paired_bootstrap, pass_at_k
-from rl_enem.rl.parsing import parse
-from rl_enem.rl.prompt import make_item, user_message
-from rl_enem.rl.rewards import RewardConfig, components, length_penalty, total, trl_reward_funcs
+from enem_rl.metrics import bootstrap_ci, majority, mcnemar_exact, paired_bootstrap, pass_at_k
+from enem_rl.parsing import parse
+from enem_rl.prompt import make_item, user_message
+from enem_rl.rewards import RewardConfig, components, length_penalty, total, trl_reward_funcs
 
 Q = {"id": "x", "statement": "Enunciado.", "alternatives": ["um", "dois", "três", "quatro", "cinco"],
      "answer": "C"}
@@ -114,7 +114,7 @@ def test_bootstrap_and_paired_tests():
 
 # Calibração ---------------------------------------------------------------------
 def test_choose_length_picks_smallest_rung_within_target():
-    from rl_enem.rl.calibration import choose_length, shorter, truncation_rate
+    from enem_rl.calibration import choose_length, shorter, truncation_rate
 
     lengths = [1500] * 90 + [3500] * 8 + [16384] * 2  # 2 respostas cortadas no teto
     assert truncation_rate(lengths, 4096) == pytest.approx(0.02)
@@ -125,7 +125,7 @@ def test_choose_length_picks_smallest_rung_within_target():
 
 
 def test_memory_candidates_keep_completions_per_step():
-    from rl_enem.rl.calibration import COMPLETIONS_PER_STEP, MEMORY_CANDIDATES, candidate_overrides, is_oom
+    from enem_rl.calibration import COMPLETIONS_PER_STEP, MEMORY_CANDIDATES, candidate_overrides, is_oom
 
     for util, batch in MEMORY_CANDIDATES:
         o = candidate_overrides(util, batch)
@@ -137,8 +137,8 @@ def test_memory_candidates_keep_completions_per_step():
 
 
 def test_calibration_overlay_is_applied_on_load(tmp_path):
-    from rl_enem.rl.calibration import calibration_path, write_calibration
-    from rl_enem.rl.config import load_config
+    from enem_rl.calibration import calibration_path, write_calibration
+    from enem_rl.config import load_config
 
     base = tmp_path / "rl.yaml"
     base.write_text("grpo:\n  max_completion_length: 4096\n  beta: 0.0\navaliacao:\n  max_tokens: 8192\n",
@@ -177,7 +177,7 @@ def _fake_run(path, acc, seed):
 
 def test_report_and_comparison(tmp_path):
     pytest.importorskip("matplotlib")
-    from rl_enem.rl.report import compare, write_report
+    from enem_rl.report import compare, write_report
 
     _fake_run(tmp_path / "base", 0.4, 1)
     _fake_run(tmp_path / "treinado", 0.8, 2)
@@ -206,7 +206,7 @@ class _FakeTokenizer:
 
 
 def test_model_len_covers_longest_prompt():
-    from rl_enem.rl.generation import MODEL_LEN_MARGIN, longest_prompt, model_len
+    from enem_rl.generation import MODEL_LEN_MARGIN, longest_prompt, model_len
 
     tok = _FakeTokenizer()
     long_q = {**Q, "id": "y", "statement": "x" * 500}
@@ -216,7 +216,7 @@ def test_model_len_covers_longest_prompt():
 
 
 def test_vllm_lora_rank_rounds_up_to_allowed_value():
-    from rl_enem.rl.generation import vllm_lora_rank
+    from enem_rl.generation import vllm_lora_rank
 
     assert [vllm_lora_rank(r) for r in (1, 4, 8, 16, 24, 32)] == [1, 8, 8, 16, 32, 32]
     with pytest.raises(ValueError):
@@ -224,7 +224,7 @@ def test_vllm_lora_rank_rounds_up_to_allowed_value():
 
 
 def test_commits_for_local_sources(tmp_path):
-    from rl_enem.rl.data import dataset_commit, model_commit
+    from enem_rl.data import dataset_commit, model_commit
 
     assert dataset_commit(str(tmp_path), None) is None  # pasta local: não há commit
     assert model_commit(tmp_path, "abc") == "abc"
@@ -233,7 +233,7 @@ def test_commits_for_local_sources(tmp_path):
 
 
 def test_per_question_handles_all_missing_foreign_language(tmp_path):
-    from rl_enem.rl.report import per_question
+    from enem_rl.report import per_question
 
     rows = [{"split": "val", "id": f"q{i}", "exam": "ENEM", "year": 2020, "area": "humanas", "subjects": None,
              "has_figure": False, "foreign_language": None, "answer": "A", "sample": 0, "letter": "A",
@@ -244,3 +244,18 @@ def test_per_question_handles_all_missing_foreign_language(tmp_path):
 
     pq = per_question(pd.read_json(path, lines=True))
     assert list(pq["foreign_language"]) == ["-"] * 3 and list(pq["subjects"]) == [""] * 3
+
+
+def test_paths_are_relative_to_scripts_folder(monkeypatch, tmp_path):
+    from enem_rl import config
+
+    for k in config.DEFAULTS:
+        monkeypatch.delenv(k, raising=False)
+    monkeypatch.setenv("TREINOS_DIR", str(tmp_path / "t"))
+    s = config.load_settings(env_file=tmp_path / "nao_existe.env")
+    assert config.BASE.name == "scripts" and (config.BASE / "enem_rl").is_dir()
+    assert s.config_path == config.BASE / "configs" / "rl.yaml" and s.config_path.exists()
+    assert s.results_dir == config.BASE / "resultados" and s.runs_dir == tmp_path / "t"
+    assert s.dataset == "RodrigoLimaRFL/rl-enem"  # não há pasta local com esse nome: é o id no Hub
+    v = config.code_version()
+    assert len(v["hash_codigo"]) == 12

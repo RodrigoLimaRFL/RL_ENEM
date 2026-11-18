@@ -1,10 +1,10 @@
 #!/usr/bin/env python
 """Teste rápido do ambiente e calibração do tamanho das respostas e da memória.
 
-    python scripts/02_teste_rapido.py                 # teste completo (~1 h)
-    python scripts/02_teste_rapido.py --sem-memoria   # só ambiente e tamanho (~10 min)
-    python scripts/02_teste_rapido.py --nao-gravar    # mede, mas não grava a calibração
-    python scripts/02_teste_rapido.py --modelo Qwen/Qwen3-0.6B --sem-memoria   # só o fluxo
+    python 02_teste_rapido.py                 # teste completo (~1 h)
+    python 02_teste_rapido.py --sem-memoria   # só ambiente e tamanho (~10 min)
+    python 02_teste_rapido.py --nao-gravar    # mede, mas não grava a calibração
+    python 02_teste_rapido.py --modelo Qwen/Qwen3-0.6B --sem-memoria   # só o fluxo
 
 Etapas:
 1. ambiente: versões, GPU, driver e a CUDA do PyTorch (um vLLM/PyTorch para
@@ -44,7 +44,7 @@ from pathlib import Path
 
 import yaml
 
-from rl_enem.rl.calibration import (
+from enem_rl.calibration import (
     LADDER,
     MEMORY_CANDIDATES,
     calibration_path,
@@ -55,10 +55,10 @@ from rl_enem.rl.calibration import (
     truncation_rate,
     write_calibration,
 )
-from rl_enem.rl.config import load_config, load_settings
-from rl_enem.rl.data import SPLITS, load_split
-from rl_enem.rl.generation import MODEL_LEN_MARGIN as MARGIN
-from rl_enem.rl.generation import load_tokenizer, longest_prompt
+from enem_rl.config import load_config, load_settings
+from enem_rl.data import SPLITS, load_split
+from enem_rl.generation import MODEL_LEN_MARGIN as MARGIN
+from enem_rl.generation import load_tokenizer, longest_prompt
 
 SCRIPTS = Path(__file__).resolve().parent
 
@@ -95,7 +95,7 @@ def check_environment(info: dict) -> list[str]:
     cuda = info.get("torch_cuda") or ""
     if major is not None and cuda.startswith("13") and major < 580:
         problems.append(f"PyTorch compilado para CUDA {cuda}, mas o driver {driver} só suporta CUDA 12: "
-                        "use o pacote +cu129 (scripts/instalar_ambiente.sh) ou atualize o driver.")
+                        "use o pacote +cu129 (instalar_ambiente.sh) ou atualize o driver.")
     for pkg in ("torch", "vllm", "trl", "peft", "transformers"):
         if info.get(pkg) is None:
             problems.append(f"{pkg} não está instalado.")
@@ -138,8 +138,8 @@ def stage_generation(args) -> None:
     from peft import LoraConfig
     from trl import GRPOConfig
 
-    from rl_enem.rl.generation import generate, load_tokenizer, make_llm, sampling_params
-    from rl_enem.rl.rewards import VARIANTS, RewardConfig, components, total
+    from enem_rl.generation import generate, load_tokenizer, make_llm, sampling_params
+    from enem_rl.rewards import VARIANTS, RewardConfig, components, total
 
     s = load_settings(model=args.modelo)
     cfg = load_config(s.config_path, calibrated=False)

@@ -2,21 +2,21 @@
 """Avaliação: gera as respostas, salva os dados crus e produz tabelas e gráficos.
 
     # modelo-base (linha de base), partições do YAML (val, test, test_clean)
-    python scripts/03_avaliar.py avaliar --nome base
+    python 03_avaliar.py avaliar --nome base
 
     # modelo treinado: adaptador LoRA salvo pelo 04_treinar.py
-    python scripts/03_avaliar.py avaliar --nome grpo_A --adaptador treinos/grpo_A/final
+    python 03_avaliar.py avaliar --nome grpo_A --adaptador treinos/grpo_A/final
 
     # parada antecipada: acurácia na validação de cada checkpoint de um treino
-    python scripts/03_avaliar.py checkpoints treinos/grpo_A
+    python 03_avaliar.py checkpoints treinos/grpo_A
 
     # testes pareados entre duas avaliações (B − A)
-    python scripts/03_avaliar.py comparar resultados/base resultados/grpo_A
+    python 03_avaliar.py comparar resultados/base resultados/grpo_A
 
     # refaz tabelas e gráficos a partir de amostras.jsonl
-    python scripts/03_avaliar.py relatorio resultados/base
+    python 03_avaliar.py relatorio resultados/base
 
-Saídas em RESULTADOS_DIR/<nome>/ (estrutura em src/rl_enem/rl/report.py).
+Saídas em RESULTADOS_DIR/<nome>/ (estrutura em enem_rl/report.py).
 Cada questão recebe K amostras (avaliacao.amostras no YAML) com a amostragem
 recomendada para o Qwen3; dessas saem a acurácia média (estimativa da resposta
 única), maj@K e pass@K. As alternativas ficam na ordem original da prova.
@@ -28,13 +28,12 @@ import argparse
 import importlib.metadata as md
 import json
 import re
-import subprocess
 from datetime import datetime
 from pathlib import Path
 
-from rl_enem.rl.config import load_config, load_settings
-from rl_enem.rl.data import dataset_commit, load_split, model_commit
-from rl_enem.rl.report import compare, per_question, summarize, write_report
+from enem_rl.config import code_version, load_config, load_settings
+from enem_rl.data import dataset_commit, load_split, model_commit
+from enem_rl.report import compare, per_question, summarize, write_report
 
 
 def _versions() -> dict:
@@ -44,11 +43,7 @@ def _versions() -> dict:
             out[pkg] = md.version(pkg)
         except md.PackageNotFoundError:
             out[pkg] = None
-    try:
-        out["git"] = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True,
-                                    text=True, check=True).stdout.strip()
-    except (OSError, subprocess.CalledProcessError):
-        out["git"] = None
+    out.update(code_version())
     return out
 
 
@@ -66,7 +61,7 @@ def _revisions(s) -> dict:
 
 
 def cmd_avaliar(args, s, cfg) -> None:
-    from rl_enem.rl.generation import (Adapter, generate, load_tokenizer, longest_prompt, make_llm, model_len,
+    from enem_rl.generation import (Adapter, generate, load_tokenizer, longest_prompt, make_llm, model_len,
                                        sampling_params)
 
     ev = cfg["avaliacao"]
@@ -122,7 +117,7 @@ def cmd_checkpoints(args, s, cfg) -> None:
     """Avalia todos os checkpoints de um treino num só motor vLLM (um LoRA por vez)."""
     import pandas as pd
 
-    from rl_enem.rl.generation import (Adapter, generate, load_tokenizer, longest_prompt, make_llm, model_len,
+    from enem_rl.generation import (Adapter, generate, load_tokenizer, longest_prompt, make_llm, model_len,
                                        sampling_params)
 
     train_dir = Path(args.treino)
@@ -160,7 +155,7 @@ def cmd_checkpoints(args, s, cfg) -> None:
     table = pd.DataFrame(rows)
     table.to_csv(out / "por_checkpoint.csv", index=False)
     best = table.loc[table["acuracia"].idxmax()]
-    (out / "melhor.json").write_text(json.dumps({"checkpoint": best["checkpoint"], "caminho": str(train_dir / best["checkpoint"]),
+    (out / "melhor.json").write_text(json.dumps({"checkpoint": best["checkpoint"], "caminho": str((train_dir / best["checkpoint"]).resolve()),
                                                  "acuracia": best["acuracia"]}, indent=2), encoding="utf-8")
 
     import matplotlib

@@ -1,5 +1,9 @@
 """Configuração: segredos e caminhos no ``.env``, hiperparâmetros no YAML.
 
+A pasta ``scripts/`` é autossuficiente (pode ser copiada sozinha para a
+máquina de treino): o ``.env``, o YAML e, por padrão, todas as saídas ficam
+dentro dela, qualquer que seja o diretório de onde os scripts são chamados.
+
 Variáveis do ``.env`` (ver ``.env.example``)::
 
     HF_TOKEN          token do Hugging Face (o dataset é privado)
@@ -12,16 +16,22 @@ Variáveis do ``.env`` (ver ``.env.example``)::
     TREINOS_DIR       checkpoints e adaptadores do treino
     CONFIG            YAML de hiperparâmetros (padrão configs/rl.yaml)
 
-Variáveis já definidas no ambiente têm precedência sobre o ``.env``.
+Caminhos relativos são relativos à pasta ``scripts/``. Variáveis já definidas
+no ambiente têm precedência sobre o ``.env``.
 """
 
 from __future__ import annotations
 
+import hashlib
 import os
+import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
+
+# pasta scripts/ (este pacote fica em scripts/enem_rl/)
+BASE = Path(__file__).resolve().parents[1]
 
 DEFAULTS = {
     "MODELO": "Qwen/Qwen3-14B",
@@ -33,6 +43,12 @@ DEFAULTS = {
     "TREINOS_DIR": "treinos",
     "CONFIG": "configs/rl.yaml",
 }
+
+
+def resolve(path: str | Path) -> Path:
+    """Caminho relativo à pasta ``scripts/`` (absolutos ficam como estão)."""
+    p = Path(path).expanduser()
+    return p if p.is_absolute() else BASE / p
 
 
 @dataclass(frozen=True)
@@ -58,12 +74,19 @@ class Settings:
         return str(self.model_dir) if (self.model_dir / "config.json").exists() else self.model
 
 
-def load_settings(env_file: str | Path = ".env", model: str | None = None) -> Settings:
+def _dataset_source(value: str) -> str:
+    """Pasta local (relativa a ``scripts/``) se existir; senão, o id no Hub."""
+    local = resolve(value)
+    return str(local) if local.exists() else value
+
+
+def load_settings(env_file: str | Path | None = None, model: str | None = None) -> Settings:
+    env_file = resolve(env_file) if env_file else BASE / ".env"
     try:
         from dotenv import load_dotenv
     except ImportError:  # sem python-dotenv, vale só o ambiente
         load_dotenv = None
-    if load_dotenv is not None and Path(env_file).exists():
+    if load_dotenv is not None and env_file.exists():
         load_dotenv(env_file, override=False)
 
     def get(name: str) -> str:
@@ -72,12 +95,12 @@ def load_settings(env_file: str | Path = ".env", model: str | None = None) -> Se
     return Settings(
         model=model or get("MODELO"),
         model_revision=get("MODELO_REVISAO") or None,
-        models_dir=Path(get("MODELOS_DIR")),
-        dataset=get("DATASET"),
+        models_dir=resolve(get("MODELOS_DIR")),
+        dataset=_dataset_source(get("DATASET")),
         dataset_revision=get("DATASET_REVISAO") or None,
-        results_dir=Path(get("RESULTADOS_DIR")),
-        runs_dir=Path(get("TREINOS_DIR")),
-        config_path=Path(get("CONFIG")),
+        results_dir=resolve(get("RESULTADOS_DIR")),
+        runs_dir=resolve(get("TREINOS_DIR")),
+        config_path=resolve(get("CONFIG")),
         hf_token=os.environ.get("HF_TOKEN") or None,
     )
 
@@ -96,3 +119,23 @@ def load_config(path: Path, calibrated: bool = True) -> dict:
         cfg = deep_merge(cfg, yaml.safe_load(cal.read_text(encoding="utf-8")) or {})
         cfg["_calibracao"] = str(cal)
     return cfg
+
+
+def code_version() -> dict:
+    """Versão do código que rodou: o commit do git, se houver, e um hash dos arquivos.
+
+    Na máquina de treino a pasta ``scripts/`` pode ter sido copiada sem o git;
+    o hash (dos ``.py``, ``.sh`` e do YAML principal) identifica a versão mesmo assim.
+    """
+    files = sorted([*BASE.glob("*.py"), *BASE.glob("*.sh"), *(BASE / "enem_rl").glob("*.py"),
+                    *(BASE / "configs").glob("rl.yaml")])
+    h = hashlib.sha256()
+    for f in files:
+        h.update(f.relative_to(BASE).as_posix().encode())
+        h.update(f.read_bytes().replace(b"\r\n", b"\n"))
+    try:
+        git = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
+                             check=True, cwd=BASE).stdout.strip() or None
+    except (OSError, subprocess.CalledProcessError):
+        git = None
+    return {"git": git, "hash_codigo": h.hexdigest()[:12]}

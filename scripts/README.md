@@ -1,8 +1,20 @@
 # Passo a passo: avaliação e treino na GPU
 
 Guia para rodar os scripts desta pasta na máquina com a H100: da instalação à
-comparação dos modelos treinados com a linha de base. Os comandos partem da
-raiz do repositório.
+comparação dos modelos treinados com a linha de base.
+
+**A pasta `scripts/` é autossuficiente:** basta copiá-la para a máquina de
+treino, sem o resto do repositório. Ela traz o código (`enem_rl/`), os
+hiperparâmetros (`configs/rl.yaml`), o modelo do `.env` e a lista de
+dependências. O `.env`, o ambiente (`.venv/`) e todas as saídas (`modelos/`,
+`resultados/`, `treinos/`, `logs/`) ficam dentro dela. Os comandos abaixo
+partem desta pasta:
+
+```bash
+scp -r scripts usuario@servidor:~/rl_enem     # da sua máquina (ou rsync -a)
+ssh usuario@servidor
+cd ~/rl_enem
+```
 
 ```
 instalar_ambiente.sh ─► 01_baixar_modelo ─► 02_teste_rapido ─► 03_avaliar (base)
@@ -18,12 +30,13 @@ roda faz os dois disputarem a memória e um deles cai.
 
 ### Tudo de uma vez: `run.sh`
 
-Depois de clonar o repositório e preencher o `.env` (seções 1 e 3), o
-`run.sh`, na raiz, roda o fluxo inteiro, na ordem, e **para no primeiro
-erro**, dizendo em que etapa e qual registro olhar:
+Depois de copiar a pasta e preencher o `.env` (seções 1 e 3), o `run.sh`
+roda o fluxo inteiro, na ordem, e **para no primeiro erro**, dizendo em que
+etapa e qual registro olhar:
 
 ```bash
 tmux new -s rl
+cp .env.example .env      # e preencha HF_TOKEN
 ENSAIO=1 bash run.sh      # primeiro o fluxo com poucas questões e passos
 bash run.sh               # depois o experimento completo (dias)
 ```
@@ -57,7 +70,7 @@ abaixo descrevem cada etapa, para rodar ou investigar uma por vez.
 | Sistema     | Linux x86_64 com Python 3.12 (`python3.12`)                                   |
 | Disco       | ~35 GB para o modelo e o ambiente, mais alguns GB por treino (checkpoints)    |
 | Conta       | Token do Hugging Face com leitura no dataset privado `RodrigoLimaRFL/rl-enem` |
-| Repositório | `git clone https://github.com/RodrigoLimaRFL/RL_ENEM.git && cd RL_ENEM`       |
+| Arquivos    | a pasta `scripts/` deste repositório, copiada para o servidor                 |
 
 Para sessões longas, trabalhe dentro do `tmux` (ou `screen`), assim um treino
 não morre se a conexão SSH cair:
@@ -70,7 +83,7 @@ tmux attach -t rl       # volta para a sessão
 ## 2. Instalar o ambiente
 
 ```bash
-bash scripts/instalar_ambiente.sh
+bash instalar_ambiente.sh
 source .venv/bin/activate
 ```
 
@@ -82,9 +95,10 @@ PyTorch e vLLM compatível:
 | >= 580 (CUDA 13)                 | 2.14.0 (cu130) | 0.33.0 do PyPI                    |
 | 525 a 579 (CUDA 12.x, ex.: 12.4) | 2.13.0+cu129   | 0.32.0+cu129 das releases do vLLM |
 
-Em seguida instala TRL 1.18.1, PEFT e este pacote, e no fim imprime as
-versões e se o PyTorch enxerga a GPU (`GPU ok: True`). Outro Python ou outra
-pasta para o ambiente: `PYTHON=python3.12 VENV=/caminho/.venv bash scripts/instalar_ambiente.sh`.
+Em seguida instala TRL 1.18.1, PEFT e as dependências de `requirements.txt`,
+e no fim imprime as versões e se o PyTorch enxerga a GPU (`GPU ok: True`).
+Outro Python ou outra pasta para o ambiente:
+`PYTHON=python3.12 VENV=/caminho/.venv bash instalar_ambiente.sh`.
 
 Em toda sessão nova, ative o ambiente antes de rodar qualquer script:
 `source .venv/bin/activate`.
@@ -97,7 +111,9 @@ nano .env               # ou outro editor
 ```
 
 Preencha pelo menos o `HF_TOKEN`. As demais variáveis já vêm com valores
-que funcionam:
+que funcionam. Caminhos relativos são relativos a esta pasta, de onde quer
+que os scripts sejam chamados; use caminhos absolutos para pôr os pesos ou os
+checkpoints em outro disco (ex.: `MODELOS_DIR=/scratch/modelos`).
 
 | Variável                         | Para que serve                                                                              | Padrão                            |
 | -------------------------------- | ------------------------------------------------------------------------------------------- | --------------------------------- |
@@ -213,7 +229,7 @@ python 04_treinar.py --variante A 2>&1 | tee logs/treino_A.log
 ```
 
 (dentro do `tmux`; fora dele, use
-`nohup python scripts/04_treinar.py --variante A > logs/treino_A.log 2>&1 &`).
+`nohup python 04_treinar.py --variante A > logs/treino_A.log 2>&1 &`).
 
 Repita para B, C e D. O treino usa as 1.593 questões do treino com 2 épocas
 (cada uma com as questões em outra ordem e as alternativas embaralhadas de
@@ -303,9 +319,16 @@ variantes entre si (ex.: `comparar resultados/grpo_A resultados/grpo_D`).
 ## 11. Onde fica cada coisa
 
 ```
-.env                          token e caminhos (fora do git)
+run.sh                        todas as etapas em sequência
+instalar_ambiente.sh          cria o .venv
+requirements.txt              dependências além de PyTorch, vLLM, TRL e PEFT
+01_baixar_modelo.py ... 04_treinar.py
+enem_rl/                      prompt, leitura da resposta, recompensas, métricas, relatórios
+.env.example, .env            token e caminhos (o .env fica fora do git)
 configs/rl.yaml               hiperparâmetros
 configs/rl.calibrado.yaml     calibração do servidor (fora do git)
+.venv/                        ambiente Python
+logs/<data>/                  registros do run.sh, um por etapa
 modelos/Qwen__Qwen3-14B/      pesos do modelo
 treinos/grpo_A/               checkpoint-25, checkpoint-50, ..., final/,
                               treino.json, historico.jsonl, curvas_treino.png
@@ -316,15 +339,18 @@ resultados/checkpoints_grpo_A/
 resultados/comparacao_base_vs_grpo_A/
 ```
 
-`modelos/`, `treinos/` e `resultados/` ficam fora do git. Para levar os
-resultados para outra máquina, copie `resultados/` (as tabelas e os gráficos
-são pequenos; `amostras.jsonl` tem o texto de todas as respostas).
+`modelos/`, `treinos/`, `resultados/` e `logs/` ficam fora do git. Para
+trazer os resultados de volta, copie `resultados/` (as tabelas e os gráficos
+são pequenos; `amostras.jsonl` tem o texto de todas as respostas), por exemplo
+`scp -r usuario@servidor:~/rl_enem/resultados .`. Cada avaliação e treino
+registra a versão do código (`hash_codigo`, e o commit do git se a pasta for
+um clone), para saber depois com que código cada resultado foi gerado.
 
 ## 12. Problemas comuns
 
 | Sintoma                                                                 | Causa provável e solução                                                                                           |
 | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `PyTorch compilado para CUDA 13, mas o driver ... só suporta CUDA 12`   | Ambiente instalado sem o script; apague `.venv` e rode `scripts/instalar_ambiente.sh`                              |
+| `PyTorch compilado para CUDA 13, mas o driver ... só suporta CUDA 12`   | Ambiente instalado sem o script; apague `.venv` e rode `instalar_ambiente.sh`                                      |
 | `CUDA error: no kernel image` ou `libcudart.so.13` não encontrado       | Mesmo caso acima                                                                                                   |
 | `401` / `Repository Not Found` ao baixar o dataset                      | `HF_TOKEN` ausente no `.env` ou sem acesso ao dataset privado                                                      |
 | `CUDA out of memory` ou `No available memory for the cache blocks`      | Outro processo usando a GPU (`nvidia-smi`), ou a calibração ficou desatualizada: rode `02_teste_rapido.py` de novo |
