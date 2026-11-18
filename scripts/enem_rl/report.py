@@ -144,10 +144,7 @@ def write_report(run_dir: Path) -> dict[str, pd.DataFrame]:
 
 
 def _plots(df: pd.DataFrame, tables: dict[str, pd.DataFrame], out: Path, cfg: dict) -> None:
-    import matplotlib
-
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
+    plt = pyplot()
 
     res = tables["resumo"]
     labels = [SPLIT_NAMES.get(s, s) for s in res["split"]]
@@ -163,9 +160,7 @@ def _plots(df: pd.DataFrame, tables: dict[str, pd.DataFrame], out: Path, cfg: di
     ax.set_ylabel("fração de questões")
     ax.set_title(f"Acurácia por partição — {cfg.get('nome', '')}")
     ax.legend(fontsize=8, loc="lower right")
-    fig.tight_layout()
-    fig.savefig(out / "acuracia_por_particao.png", dpi=150)
-    plt.close(fig)
+    _save(fig, out / "acuracia_por_particao.png")
 
     cur = tables["curvas_k"].sort_values("split", key=lambda s: s.map(_SPLIT_ORDER), kind="stable")
     fig, axes = plt.subplots(1, 2, figsize=(9, 3.8), sharey=True)
@@ -180,9 +175,7 @@ def _plots(df: pd.DataFrame, tables: dict[str, pd.DataFrame], out: Path, cfg: di
         ax.grid(alpha=0.3)
     axes[0].set_ylabel("fração de questões")
     axes[1].legend(fontsize=7)
-    fig.tight_layout()
-    fig.savefig(out / "curvas_k.png", dpi=150)
-    plt.close(fig)
+    _save(fig, out / "curvas_k.png")
 
     fig, ax = plt.subplots(figsize=(8, 4))
     for split, g in df.groupby("split", sort=False):
@@ -193,9 +186,7 @@ def _plots(df: pd.DataFrame, tables: dict[str, pd.DataFrame], out: Path, cfg: di
     ax.set_ylabel("respostas")
     ax.set_title("Tamanho das respostas")
     ax.legend(fontsize=8)
-    fig.tight_layout()
-    fig.savefig(out / "tamanho_respostas.png", dpi=150)
-    plt.close(fig)
+    _save(fig, out / "tamanho_respostas.png")
 
     area = tables["por_area"]
     fig, ax = plt.subplots(figsize=(8, 4))
@@ -212,9 +203,7 @@ def _plots(df: pd.DataFrame, tables: dict[str, pd.DataFrame], out: Path, cfg: di
     ax.set_ylabel("acurácia (avg@K)")
     ax.set_title("Acurácia por área (IC 95%)")
     ax.legend(fontsize=8)
-    fig.tight_layout()
-    fig.savefig(out / "acuracia_por_area.png", dpi=150)
-    plt.close(fig)
+    _save(fig, out / "acuracia_por_area.png")
 
     lang = (df.assign(lang=df["lang"].fillna("indet."))
               .groupby(["split", "lang"]).size().unstack(fill_value=0))
@@ -228,9 +217,7 @@ def _plots(df: pd.DataFrame, tables: dict[str, pd.DataFrame], out: Path, cfg: di
     ax.set_title("Idioma do raciocínio")
     ax.tick_params(axis="x", labelsize=8)
     ax.legend(fontsize=8)
-    fig.tight_layout()
-    fig.savefig(out / "idioma_raciocinio.png", dpi=150)
-    plt.close(fig)
+    _save(fig, out / "idioma_raciocinio.png")
 
 
 def compare(dir_a: Path, dir_b: Path, out: Path) -> pd.DataFrame:
@@ -262,10 +249,7 @@ def compare(dir_a: Path, dir_b: Path, out: Path) -> pd.DataFrame:
         f"# {name_b} − {name_a}\n\nDiferença de acurácia (avg@K) com bootstrap pareado; "
         f"McNemar exato sobre o voto da maioria.\n\n{_md(res)}\n", encoding="utf-8")
 
-    import matplotlib
-
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
+    plt = pyplot()
 
     fig, ax = plt.subplots(figsize=(7, 0.8 + 0.6 * len(res)))
     y = range(len(res))
@@ -277,7 +261,61 @@ def compare(dir_a: Path, dir_b: Path, out: Path) -> pd.DataFrame:
                   fontsize=8)
     ax.set_xlabel(f"diferença de acurácia ({name_b} − {name_a}), IC 95%")
     ax.grid(axis="x", alpha=0.3)
-    fig.tight_layout()
-    fig.savefig(out / "comparacao.png", dpi=150)
-    plt.close(fig)
+    _save(fig, out / "comparacao.png")
     return res
+
+
+def pyplot():
+    """matplotlib.pyplot sem janela (servidor sem tela)."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    return plt
+
+
+def _save(fig, path: Path) -> None:
+    fig.tight_layout()
+    fig.savefig(path, dpi=150)
+    pyplot().close(fig)
+
+
+def plot_checkpoints(table: pd.DataFrame, path: Path, title: str, ylabel: str) -> None:
+    """Acurácia (com IC) de cada checkpoint pelo passo de treino."""
+    plt = pyplot()
+    t = table.dropna(subset=["passo"])
+    fig, ax = plt.subplots(figsize=(7, 4))
+    ax.errorbar(t["passo"], t["acuracia"], yerr=[t["acuracia"] - t["ic_inf"], t["ic_sup"] - t["acuracia"]],
+                marker="o", capsize=3)
+    ax.set_xlabel("passo de treino")
+    ax.set_ylabel(ylabel)
+    ax.set_title(title)
+    ax.grid(alpha=0.3)
+    _save(fig, path)
+
+
+def plot_training(history: list[dict], path: Path) -> None:
+    """Curvas do treino a partir do ``log_history`` da TRL."""
+    logs = [h for h in history if "reward" in h]
+    if not logs:
+        return
+    plt = pyplot()
+    steps = [h["step"] for h in logs]
+    panels = [
+        ("Recompensa", [k for k in logs[0] if k.startswith("rewards/") and k.endswith("/mean")] + ["reward"]),
+        ("Tamanho das respostas (tokens)", ["completions/mean_length"]),
+        ("Respostas truncadas (fração)", ["completions/clipped_ratio"]),
+        ("Grupos sem variação de recompensa", ["frac_reward_zero_std"]),
+    ]
+    fig, axes = plt.subplots(2, 2, figsize=(11, 7))
+    for ax, (title, keys) in zip(axes.flat, panels):
+        for k in keys:
+            if any(k in h for h in logs):
+                ax.plot(steps, [h.get(k) for h in logs], label=k.replace("rewards/", "").replace("/mean", ""))
+        ax.set_title(title, fontsize=10)
+        ax.set_xlabel("passo")
+        ax.grid(alpha=0.3)
+        if len(keys) > 1:
+            ax.legend(fontsize=7)
+    _save(fig, path)

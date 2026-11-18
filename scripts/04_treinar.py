@@ -27,8 +27,6 @@ grpo.save_steps passos, o adaptador final em ``final/``, ``treino.json``
 from __future__ import annotations
 
 import argparse
-import importlib.metadata as md
-import json
 import random
 import time
 from datetime import datetime
@@ -37,10 +35,11 @@ from pathlib import Path
 import yaml
 
 from enem_rl.calibration import deep_merge
-from enem_rl.config import code_version, load_config, load_settings
-from enem_rl.data import dataset_commit, load_split, model_commit
+from enem_rl.config import load_config, load_settings, provenance
+from enem_rl.data import load_questions, write_json, write_jsonl
 from enem_rl.generation import MODEL_LEN_MARGIN, load_tokenizer
 from enem_rl.prompt import make_item, render
+from enem_rl.report import plot_training
 from enem_rl.rewards import VARIANTS, RewardConfig, trl_reward_funcs
 
 
@@ -58,35 +57,21 @@ def build_dataset(questions: list[dict], tokenizer, epochs: int, seed: int, thin
     return Dataset.from_list(rows)
 
 
-def plot_history(history: list[dict], out: Path) -> None:
-    import matplotlib
-
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-
-    logs = [h for h in history if "reward" in h]
-    if not logs:
-        return
-    steps = [h["step"] for h in logs]
-    panels = [
-        ("Recompensa", [k for k in logs[0] if k.startswith("rewards/") and k.endswith("/mean")] + ["reward"]),
-        ("Tamanho das respostas (tokens)", ["completions/mean_length"]),
-        ("Respostas truncadas (fração)", ["completions/clipped_ratio"]),
-        ("Grupos sem variação de recompensa", ["frac_reward_zero_std"]),
-    ]
-    fig, axes = plt.subplots(2, 2, figsize=(11, 7))
-    for ax, (title, keys) in zip(axes.flat, panels):
-        for k in keys:
-            if any(k in h for h in logs):
-                ax.plot(steps, [h.get(k) for h in logs], label=k.replace("rewards/", "").replace("/mean", ""))
-        ax.set_title(title, fontsize=10)
-        ax.set_xlabel("passo")
-        ax.grid(alpha=0.3)
-        if len(keys) > 1:
-            ax.legend(fontsize=7)
-    fig.tight_layout()
-    fig.savefig(out, dpi=150)
-    plt.close(fig)
+def grpo_settings(cfg: dict, s, max_steps: int | None, prompt_max: int) -> dict:
+    """Seção ``grpo`` do YAML com os ajustes que dependem da execução."""
+    grpo = dict(cfg["grpo"])
+    if max_steps:
+        grpo["max_steps"] = max_steps
+    grpo.setdefault("shuffle_dataset", False)  # as épocas já vêm embaralhadas, em sequência
+    if s.model_path == s.model and s.model_revision:  # modelo não baixado: fixa o commit no Hub
+        grpo["model_init_kwargs"] = {**(grpo.get("model_init_kwargs") or {}), "revision": s.model_revision}
+    # o vLLM corta em silêncio o que passa do contexto: garante prompt mais longo + resposta
+    needed = prompt_max + grpo["max_completion_length"] + MODEL_LEN_MARGIN
+    if grpo.get("use_vllm") and (grpo.get("vllm_max_model_length") or 0) < needed:
+        print(f"vllm_max_model_length: {grpo.get('vllm_max_model_length')} -> {needed} "
+              f"(prompt mais longo: {prompt_max} tokens)")
+        grpo["vllm_max_model_length"] = needed
+    return grpo
 
 
 def main() -> None:
@@ -103,14 +88,12 @@ def main() -> None:
 
     s = load_settings(model=args.modelo)
     cfg = load_config(s.config_path)
-    if cfg.get("_calibracao"):
-        print(f"Usando a calibração de {cfg['_calibracao']}")
     if args.sobrepor:
         cfg = deep_merge(cfg, yaml.safe_load(Path(args.sobrepor).read_text(encoding="utf-8")))
-    seed = args.semente if args.semente is not None else cfg["semente"]
+    seed = cfg["semente"] if args.semente is None else args.semente
     name = args.nome or f"grpo_{args.variante}"
     out = s.runs_dir / name
-    if out.exists() and any(out.glob("checkpoint-*")) and not args.retomar:
+    if any(out.glob("checkpoint-*")) and not args.retomar:
         raise SystemExit(f"{out} já tem checkpoints; use --retomar ou outro --nome")
     out.mkdir(parents=True, exist_ok=True)
 
@@ -118,31 +101,19 @@ def main() -> None:
     from trl import GRPOConfig, GRPOTrainer
 
     tokenizer = load_tokenizer(s.model_path, s.model_revision)
-    questions = load_split(s.dataset, "train", s.dataset_revision, s.hf_token)
-    limit = args.limite or cfg["treino"]["limite_questoes"]
-    if limit:
+    questions = load_questions(s, "train")
+    if limit := args.limite or cfg["treino"]["limite_questoes"]:
         questions = random.Random(seed).sample(questions, min(limit, len(questions)))
-    dataset = build_dataset(questions, tokenizer, cfg["treino"]["epocas"], seed, cfg["pensamento"])
-
-    grpo = dict(cfg["grpo"])
-    if args.max_passos:
-        grpo["max_steps"] = args.max_passos
-    grpo.setdefault("shuffle_dataset", False)  # as épocas já vêm embaralhadas, em sequência
-    if s.model_path == s.model and s.model_revision:  # modelo não baixado: fixa o commit no Hub
-        grpo["model_init_kwargs"] = {**(grpo.get("model_init_kwargs") or {}), "revision": s.model_revision}
-    # o vLLM corta em silêncio o que passa do contexto; garante prompt mais longo + resposta
+    epochs = cfg["treino"]["epocas"]
+    dataset = build_dataset(questions, tokenizer, epochs, seed, cfg["pensamento"])
     prompt_max = max(len(ids) for ids in tokenizer(dataset["prompt"])["input_ids"])
-    needed = prompt_max + grpo["max_completion_length"] + MODEL_LEN_MARGIN
-    if grpo.get("use_vllm") and (grpo.get("vllm_max_model_length") or 0) < needed:
-        print(f"vllm_max_model_length: {grpo.get('vllm_max_model_length')} -> {needed} "
-              f"(prompt mais longo: {prompt_max} tokens)")
-        grpo["vllm_max_model_length"] = needed
-    training_args = GRPOConfig(output_dir=str(out), run_name=name, seed=seed, **grpo)
-    rcfg = RewardConfig.from_config(cfg, grpo["max_completion_length"], cfg["pensamento"])
+    grpo = grpo_settings(cfg, s, args.max_passos, prompt_max)
+
     trainer = GRPOTrainer(
         model=s.model_path,
-        reward_funcs=trl_reward_funcs(args.variante, rcfg),
-        args=training_args,
+        reward_funcs=trl_reward_funcs(args.variante, RewardConfig.from_config(
+            cfg, grpo["max_completion_length"], cfg["pensamento"])),
+        args=GRPOConfig(output_dir=str(out), run_name=name, seed=seed, **grpo),
         train_dataset=dataset,
         processing_class=tokenizer,
         peft_config=LoraConfig(**cfg["lora"]),
@@ -151,32 +122,25 @@ def main() -> None:
     meta = {
         "nome": name, "variante": args.variante, "semente": seed, "modelo": s.model,
         "modelo_revisao": s.model_revision, "dataset": s.dataset, "dataset_revisao": s.dataset_revision,
-        "modelo_commit": model_commit(s.model_dir, s.model_revision),
-        "dataset_commit": dataset_commit(s.dataset, s.dataset_revision, s.hf_token),
         "questoes": len(questions), "linhas_treino": len(dataset), "prompt_max": prompt_max,
-        "config": cfg, "grpo_efetivo": grpo,
-        "inicio": datetime.now().isoformat(timespec="seconds"),
-        "versoes": {p: md.version(p) for p in ("torch", "vllm", "trl", "peft", "transformers")},
+        "config": cfg, "grpo_efetivo": grpo, "inicio": datetime.now().isoformat(timespec="seconds"),
+        **provenance(s),
     }
-    meta["codigo"] = code_version()
-    (out / "treino.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
-    print(f"Treino {name}: variante {args.variante}, {len(questions)} questões × "
-          f"{cfg['treino']['epocas']} épocas = {len(dataset)} prompts")
+    write_json(out / "treino.json", meta)
+    print(f"Treino {name}: variante {args.variante}, {len(questions)} questões × {epochs} épocas = "
+          f"{len(dataset)} prompts")
 
     t0 = time.perf_counter()
     try:
         trainer.train(resume_from_checkpoint=args.retomar)
     finally:  # salva o histórico mesmo se o treino for interrompido
-        history = trainer.state.log_history
-        with (out / "historico.jsonl").open("w", encoding="utf-8") as f:
-            for h in history:
-                f.write(json.dumps(h, ensure_ascii=False) + "\n")
-        plot_history(history, out / "curvas_treino.png")
+        write_jsonl(out / "historico.jsonl", trainer.state.log_history)
+        plot_training(trainer.state.log_history, out / "curvas_treino.png")
     trainer.save_model(str(out / "final"))
     tokenizer.save_pretrained(str(out / "final"))
     meta.update(fim=datetime.now().isoformat(timespec="seconds"), horas=(time.perf_counter() - t0) / 3600,
                 passos=trainer.state.global_step)
-    (out / "treino.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
+    write_json(out / "treino.json", meta)
     print(f"Adaptador final em {out / 'final'} ({meta['horas']:.1f} h, {meta['passos']} passos)")
 
 

@@ -7,6 +7,7 @@ cru" que :mod:`enem_rl.report` resume em tabelas e gráficos.
 
 from __future__ import annotations
 
+import json
 import random
 import time
 from dataclasses import dataclass
@@ -47,34 +48,44 @@ def model_len(prompt_tokens: int, max_tokens: int) -> int:
 
     O vLLM não recusa um pedido cujo prompt + max_tokens passe de max_model_len:
     ele para a geração antes, em silêncio. Por isso o contexto é calculado a
-    partir das questões, e não só lido do YAML.
+    partir das questões.
     """
     return prompt_tokens + max_tokens + MODEL_LEN_MARGIN
-
-
-def make_llm(model_path: str, cfg_eval: dict, seed: int, revision: str | None = None,
-             lora_rank: int | None = None, max_model_len: int | None = None):
-    from vllm import LLM
-
-    kwargs = dict(
-        model=model_path,
-        dtype="bfloat16",
-        max_model_len=max_model_len or cfg_eval["max_model_len"],
-        gpu_memory_utilization=cfg_eval["gpu_memory_utilization"],
-        seed=seed,
-    )
-    if revision and not Path(model_path).exists():  # revisão só vale para o Hub
-        kwargs["revision"] = revision
-    if lora_rank:
-        kwargs.update(enable_lora=True, max_lora_rank=vllm_lora_rank(lora_rank), max_loras=1)
-    return LLM(**kwargs)
 
 
 def load_tokenizer(model_path: str, revision: str | None = None):
     from transformers import AutoTokenizer
 
-    rev = revision if revision and not Path(model_path).exists() else None
+    rev = revision if revision and not Path(model_path).exists() else None  # revisão só vale para o Hub
     return AutoTokenizer.from_pretrained(model_path, revision=rev)
+
+
+def adapter_rank(path: str | Path) -> int:
+    """Posto (``r``) de um adaptador LoRA salvo pelo PEFT."""
+    config = Path(path) / "adapter_config.json"
+    if not config.exists():
+        raise SystemExit(f"{path} não tem adapter_config.json")
+    return json.loads(config.read_text(encoding="utf-8"))["r"]
+
+
+def open_engine(s, cfg: dict, question_sets: list[list[dict]], max_tokens: int,
+                lora_rank: int | None = None):
+    """Tokenizador e motor vLLM com contexto para o prompt mais longo + ``max_tokens``.
+
+    ``s`` é o ``config.Settings``; ``cfg``, o YAML (usa ``avaliacao``, ``semente``
+    e ``pensamento``). Devolve ``(llm, tokenizer, max_model_len)``.
+    """
+    from vllm import LLM
+
+    tokenizer = load_tokenizer(s.model_path, s.model_revision)
+    context = model_len(max(longest_prompt(tokenizer, qs, cfg["pensamento"]) for qs in question_sets), max_tokens)
+    kwargs = dict(model=s.model_path, dtype="bfloat16", max_model_len=context,
+                  gpu_memory_utilization=cfg["avaliacao"]["gpu_memory_utilization"], seed=cfg["semente"])
+    if s.model_revision and not Path(s.model_path).exists():
+        kwargs["revision"] = s.model_revision
+    if lora_rank:
+        kwargs.update(enable_lora=True, max_lora_rank=vllm_lora_rank(lora_rank), max_loras=1)
+    return LLM(**kwargs), tokenizer, context
 
 
 def sampling_params(cfg_eval: dict, n: int, max_tokens: int, seed: int):

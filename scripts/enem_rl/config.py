@@ -23,6 +23,7 @@ no ambiente têm precedência sobre o ``.env``.
 from __future__ import annotations
 
 import hashlib
+import importlib.metadata as md
 import os
 import subprocess
 from dataclasses import dataclass
@@ -118,7 +119,33 @@ def load_config(path: Path, calibrated: bool = True) -> dict:
     if calibrated and cal.exists():
         cfg = deep_merge(cfg, yaml.safe_load(cal.read_text(encoding="utf-8")) or {})
         cfg["_calibracao"] = str(cal)
+        print(f"Usando a calibração de {cal}")
     return cfg
+
+
+GPU_PACKAGES = ("torch", "vllm", "trl", "peft", "transformers")
+
+
+def package_versions(packages=GPU_PACKAGES) -> dict[str, str | None]:
+    out = {}
+    for pkg in packages:
+        try:
+            out[pkg] = md.version(pkg)
+        except md.PackageNotFoundError:
+            out[pkg] = None
+    return out
+
+
+def provenance(s: Settings) -> dict:
+    """O que identifica uma execução: versões, código e os commits de fato usados.
+
+    Os commits ficam registrados mesmo com MODELO_REVISAO/DATASET_REVISAO vazios.
+    """
+    from .data import dataset_commit, model_commit
+
+    return {"versoes": package_versions(), "codigo": code_version(),
+            "modelo_commit": model_commit(s.model_dir, s.model_revision),
+            "dataset_commit": dataset_commit(s.dataset, s.dataset_revision, s.hf_token)}
 
 
 def code_version() -> dict:

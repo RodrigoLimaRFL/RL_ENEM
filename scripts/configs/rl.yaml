@@ -23,7 +23,6 @@ avaliacao:
   <<: *amostragem
   amostras: 8                 # K respostas por questão (proposta: pelo menos 8)
   max_tokens: 8192            # a calibrar com o teste rápido (taxa de truncamento)
-  max_model_len: 10240        # prompt mais longo (1.596 tokens, test_clean) + max_tokens
   gpu_memory_utilization: 0.90
   particoes: [val, test, test_clean]
 

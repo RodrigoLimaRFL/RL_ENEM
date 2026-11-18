@@ -19,7 +19,7 @@ from pathlib import Path
 from huggingface_hub import HfApi, snapshot_download
 
 from enem_rl.config import load_settings
-from enem_rl.data import SPLITS, load_split
+from enem_rl.data import SPLITS, load_questions
 
 WEIGHT_FILES = ["*.json", "*.safetensors", "*.txt", "*.model", "*.tiktoken", "merges.txt", "vocab.json"]
 
@@ -43,7 +43,7 @@ def main() -> None:
         print(f"Dica: fixe MODELO_REVISAO={info.sha} no .env para reprodutibilidade.")
 
     if not args.sem_dataset:
-        counts = {sp: len(load_split(s.dataset, sp, s.dataset_revision, s.hf_token)) for sp in SPLITS}
+        counts = {sp: len(load_questions(s, sp)) for sp in SPLITS}
         print(f"Dataset {s.dataset}: {json.dumps(counts)}")
 
 

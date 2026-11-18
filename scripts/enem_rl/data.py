@@ -1,12 +1,33 @@
-"""Leitura das partições do dataset (Hub ou pasta local)."""
+"""Leitura das partições do dataset (Hub ou pasta local) e arquivos JSON."""
 
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable
 from pathlib import Path
 
 SPLITS = ("train", "val", "test", "test_clean")
-EVAL_SPLITS = ("val", "test", "test_clean")
+
+
+def read_jsonl(path: Path) -> list[dict]:
+    with Path(path).open(encoding="utf-8") as f:
+        return [json.loads(line) for line in f if line.strip()]
+
+
+def write_jsonl(path: Path, rows: Iterable[dict], mode: str = "w") -> None:
+    with Path(path).open(mode, encoding="utf-8") as f:
+        for r in rows:
+            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+
+
+def write_json(path: Path, obj) -> None:
+    Path(path).write_text(json.dumps(obj, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
+def load_questions(s, split: str, limit: int | None = None) -> list[dict]:
+    """Partição do dataset configurado em ``s`` (``config.Settings``); ``limit``: só as N primeiras."""
+    qs = load_split(s.dataset, split, s.dataset_revision, s.hf_token)
+    return qs[:limit] if limit else qs
 
 
 def load_split(source: str, split: str, revision: str | None = None, token: str | None = None) -> list[dict]:
@@ -22,10 +43,8 @@ def load_split(source: str, split: str, revision: str | None = None, token: str 
         for cand in (local / f"{split}.parquet", local / "data" / f"{split}.parquet"):
             if cand.exists():
                 return _fix(pq.read_table(cand).to_pylist())
-        jsonl = local / f"{split}.jsonl"
-        if jsonl.exists():
-            with jsonl.open(encoding="utf-8") as f:
-                return _fix([json.loads(line) for line in f if line.strip()])
+        if (local / f"{split}.jsonl").exists():
+            return _fix(read_jsonl(local / f"{split}.jsonl"))
         raise FileNotFoundError(f"partição {split} não encontrada em {local}")
 
     from huggingface_hub import hf_hub_download
