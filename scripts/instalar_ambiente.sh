@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Cria o ambiente de treino/avaliação na máquina com GPU (Linux x86_64).
 #
-#   bash scripts/instalar_ambiente.sh            # cria .venv com Python 3.12
-#   PYTHON=python3.12 VENV=.venv bash scripts/instalar_ambiente.sh
+#   bash instalar_ambiente.sh                    # cria .venv (nesta pasta) com Python 3.12
+#   PYTHON=python3.12 VENV=/outro/lugar/.venv bash instalar_ambiente.sh
+#
+# Não depende do resto do repositório: basta a pasta scripts/.
 #
 # A TRL 1.18.1 aceita vLLM >=0.23,<0.34. O vLLM do PyPI (0.33) é compilado para
 # CUDA 13 e exige driver NVIDIA >= 580. Com driver mais antigo (CUDA 12.x, como
@@ -11,6 +13,7 @@
 # 12.9 rodam em driver de CUDA 12.x (>= 525) pela compatibilidade de versão
 # menor da CUDA; o 02_teste_rapido.py confere se a GPU funciona.
 set -euo pipefail
+cd "$(dirname "$0")"
 
 PYTHON=${PYTHON:-python3.12}
 VENV=${VENV:-.venv}
@@ -38,7 +41,7 @@ source "$VENV/bin/activate"
 python -m pip install --upgrade pip
 # tudo num só comando, para o resolvedor respeitar as versões fixadas pelo vLLM
 python -m pip install --extra-index-url "$torch_index" \
-  "$torch_spec" "$vllm_spec" "trl==1.18.1" "peft>=0.17" -e ".[rl]"
+  "$torch_spec" "$vllm_spec" "trl==1.18.1" "peft>=0.17" -r requirements.txt
 
 python - <<'EOF'
 import torch, vllm, trl, peft, transformers
@@ -46,4 +49,4 @@ print("torch", torch.__version__, "CUDA", torch.version.cuda, "GPU ok:", torch.c
 print("vllm", vllm.__version__, "| trl", trl.__version__, "| peft", peft.__version__,
       "| transformers", transformers.__version__)
 EOF
-echo "Ambiente pronto. Ative com: source $VENV/bin/activate"
+echo "Ambiente pronto. Ative com: source $(cd "$VENV" && pwd)/bin/activate"

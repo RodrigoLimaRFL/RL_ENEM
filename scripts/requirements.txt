@@ -1,0 +1,10 @@
+# Dependências dos scripts além de PyTorch, vLLM, TRL e PEFT, que o
+# instalar_ambiente.sh escolhe pela versão do driver.
+pandas>=2.0
+numpy>=1.26
+pyarrow>=14
+pyyaml>=6
+huggingface_hub>=0.20
+python-dotenv>=1.0
+matplotlib>=3.8
+lingua-language-detector>=2.0

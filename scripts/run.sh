@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 # Roda o experimento inteiro, na ordem, e para no primeiro erro.
 #
+# Só depende desta pasta (scripts/): pode ser copiada sozinha para a máquina
+# de treino. O .env, o .venv e as saídas (modelos/, resultados/, treinos/,
+# logs/) ficam aqui dentro, de onde quer que o run.sh seja chamado.
+#
+#   cp .env.example .env             # e preencha HF_TOKEN
 #   bash run.sh                      # tudo: instalação, download, calibração, linha de base e variantes A-D
 #   ENSAIO=1 bash run.sh             # o mesmo fluxo com poucas questões e passos (~1-2 h), para conferir
 #   VARIANTES="A D" bash run.sh      # só algumas variantes
@@ -87,7 +92,7 @@ fi
 if ! pular instalar; then
   if [[ -z "${VIRTUAL_ENV:-}" ]]; then
     if [[ ! -x .venv/bin/python ]]; then
-      etapa instalar bash scripts/instalar_ambiente.sh
+      etapa instalar bash instalar_ambiente.sh
     fi
     # shellcheck disable=SC1091
     source .venv/bin/activate
@@ -100,7 +105,7 @@ fi
 
 # 1. Modelo e dataset ------------------------------------------------------------
 if ! pular baixar; then
-  etapa baixar $PY scripts/01_baixar_modelo.py
+  etapa baixar $PY 01_baixar_modelo.py
 fi
 
 # 2. Calibração do tamanho das respostas e da memória --------------------------------
@@ -109,7 +114,7 @@ if ! pular calibrar; then
   if [[ -f "$CALIBRADO" ]] && grep -q per_device_train_batch_size "$CALIBRADO"; then
     feito calibrar "$CALIBRADO existe"
   else
-    etapa calibrar $PY scripts/02_teste_rapido.py
+    etapa calibrar $PY 02_teste_rapido.py
   fi
 fi
 
@@ -121,7 +126,7 @@ avaliar_se_preciso() {
     feito "$nome_etapa" "$RESULTADOS/$nome"
   else
     # amostras de uma rodada interrompida são refeitas
-    etapa "$nome_etapa" $PY scripts/03_avaliar.py avaliar --nome "$nome" --sobrescrever "$@" "${AVAL[@]}"
+    etapa "$nome_etapa" $PY 03_avaliar.py avaliar --nome "$nome" --sobrescrever "$@" "${AVAL[@]}"
   fi
 }
 
@@ -146,7 +151,7 @@ for v in $VARIANTES; do
         retomar=(--retomar "$ultimo")
         echo "Retomando $nome de $ultimo"
       fi
-      etapa "treino_$v" $PY scripts/04_treinar.py --variante "$v" --nome "$nome" "${TREINO[@]}" "${retomar[@]}"
+      etapa "treino_$v" $PY 04_treinar.py --variante "$v" --nome "$nome" "${TREINO[@]}" "${retomar[@]}"
     fi
   fi
 
@@ -155,7 +160,7 @@ for v in $VARIANTES; do
     if [[ -f "$melhor_json" ]]; then
       feito "checkpoints_$v" "$melhor_json"
     else
-      etapa "checkpoints_$v" $PY scripts/03_avaliar.py checkpoints "$dir" "${AVAL[@]}"
+      etapa "checkpoints_$v" $PY 03_avaliar.py checkpoints "$dir" "${AVAL[@]}"
     fi
   fi
 
@@ -169,7 +174,7 @@ for v in $VARIANTES; do
   fi
 
   if ! pular "comparar_$v"; then
-    etapa "comparar_$v" $PY scripts/03_avaliar.py comparar "$RESULTADOS/$BASE" "$RESULTADOS/$nome"
+    etapa "comparar_$v" $PY 03_avaliar.py comparar "$RESULTADOS/$BASE" "$RESULTADOS/$nome"
   fi
 done
 

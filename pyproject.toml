@@ -21,7 +21,8 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
-# avaliação e treino (o PyTorch/vLLM/TRL com CUDA: scripts/instalar_ambiente.sh)
+# para rodar localmente os testes de scripts/enem_rl (na GPU, a pasta scripts/ se
+# instala sozinha: scripts/instalar_ambiente.sh e scripts/requirements.txt)
 rl = [
     "python-dotenv>=1.0",
     "matplotlib>=3.8",
@@ -41,3 +42,4 @@ rl_enem = ["*.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["scripts"]

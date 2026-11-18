@@ -30,5 +30,5 @@ arxiv/*.fdb_latexmk
 modelos/
 resultados/
 treinos/
-configs/*.calibrado.yaml
+scripts/configs/*.calibrado.yaml
 logs/
