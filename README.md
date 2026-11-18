@@ -64,7 +64,9 @@ Figuras entram como texto (`Descrição da imagem: ...`) no enunciado. Os campos
 
 ## Treino e avaliação (máquina com GPU)
 
-Na máquina com a H100 (Linux, Python 3.12):
+O passo a passo completo, com o que conferir em cada etapa e os problemas
+comuns, está em [`scripts/README.md`](scripts/README.md). Resumo, na máquina
+com a H100 (Linux, Python 3.12):
 
 ```bash
 bash scripts/instalar_ambiente.sh      # .venv com PyTorch, vLLM, TRL e PEFT
