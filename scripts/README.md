@@ -16,15 +16,48 @@ instalar_ambiente.sh ─► 01_baixar_modelo ─► 02_teste_rapido ─► 03_av
 A GPU é uma só: rode **um script de cada vez**. Avaliar enquanto um treino
 roda faz os dois disputarem a memória e um deles cai.
 
+### Tudo de uma vez: `run.sh`
+
+Depois de clonar o repositório e preencher o `.env` (seções 1 e 3), o
+`run.sh`, na raiz, roda o fluxo inteiro, na ordem, e **para no primeiro
+erro**, dizendo em que etapa e qual registro olhar:
+
+```bash
+tmux new -s rl
+ENSAIO=1 bash run.sh      # primeiro o fluxo com poucas questões e passos
+bash run.sh               # depois o experimento completo (dias)
+```
+
+Faz a instalação (se não houver `.venv`), o download, a calibração, a linha
+de base e, para cada variante, o treino, a escolha do checkpoint pela
+validação, a avaliação desse checkpoint e a comparação com a base. Os
+registros de cada etapa ficam em `logs/<data>/<etapa>.log`.
+
+Depois de uma falha, corrija e rode o mesmo comando de novo: as etapas já
+concluídas são puladas, e um treino interrompido continua do último
+checkpoint. Para refazer uma etapa, apague a saída dela (por exemplo
+`resultados/base/` ou `configs/rl.calibrado.yaml`).
+
+| Variável    | Efeito                                                                  | Exemplo                       |
+| ----------- | ----------------------------------------------------------------------- | ----------------------------- |
+| `ENSAIO`    | `1`: 10 questões e 2 amostras na avaliação, 3 passos de treino; saídas com o prefixo `ensaio_` (a calibração é a completa) | `ENSAIO=1 bash run.sh` |
+| `VARIANTES` | quais variantes treinar, na ordem                                       | `VARIANTES="A D" bash run.sh` |
+| `PULAR`     | etapas a pular: `instalar`, `baixar`, `calibrar`, `base`, `treino_X`, `checkpoints_X`, `avaliar_X`, `comparar_X` | `PULAR="baixar" bash run.sh` |
+
+Antes do experimento completo, leia o relatório da calibração
+(`resultados/teste_rapido/relatorio.md`, seção 5). Se a acurácia ou o
+formato estiverem estranhos, pare (`Ctrl+C`) antes dos treinos. As seções
+abaixo descrevem cada etapa, para rodar ou investigar uma por vez.
+
 ## 1. Pré-requisitos
 
-| Item | Necessário |
-|---|---|
-| GPU | NVIDIA H100 80 GB (driver de CUDA 12.x ou 13.x) |
-| Sistema | Linux x86_64 com Python 3.12 (`python3.12`) |
-| Disco | ~35 GB para o modelo e o ambiente, mais alguns GB por treino (checkpoints) |
-| Conta | Token do Hugging Face com leitura no dataset privado `RodrigoLimaRFL/rl-enem` |
-| Repositório | `git clone https://github.com/RodrigoLimaRFL/RL_ENEM.git && cd RL_ENEM` |
+| Item        | Necessário                                                                    |
+| ----------- | ----------------------------------------------------------------------------- |
+| GPU         | NVIDIA H100 80 GB (driver de CUDA 12.x ou 13.x)                               |
+| Sistema     | Linux x86_64 com Python 3.12 (`python3.12`)                                   |
+| Disco       | ~35 GB para o modelo e o ambiente, mais alguns GB por treino (checkpoints)    |
+| Conta       | Token do Hugging Face com leitura no dataset privado `RodrigoLimaRFL/rl-enem` |
+| Repositório | `git clone https://github.com/RodrigoLimaRFL/RL_ENEM.git && cd RL_ENEM`       |
 
 Para sessões longas, trabalhe dentro do `tmux` (ou `screen`), assim um treino
 não morre se a conexão SSH cair:
@@ -44,10 +77,10 @@ source .venv/bin/activate
 O script lê a versão do driver (`nvidia-smi`) e escolhe a combinação de
 PyTorch e vLLM compatível:
 
-| Driver | PyTorch | vLLM |
-|---|---|---|
-| >= 580 (CUDA 13) | 2.14.0 (cu130) | 0.33.0 do PyPI |
-| 525 a 579 (CUDA 12.x, ex.: 12.4) | 2.13.0+cu129 | 0.32.0+cu129 das releases do vLLM |
+| Driver                           | PyTorch        | vLLM                              |
+| -------------------------------- | -------------- | --------------------------------- |
+| >= 580 (CUDA 13)                 | 2.14.0 (cu130) | 0.33.0 do PyPI                    |
+| 525 a 579 (CUDA 12.x, ex.: 12.4) | 2.13.0+cu129   | 0.32.0+cu129 das releases do vLLM |
 
 Em seguida instala TRL 1.18.1, PEFT e este pacote, e no fim imprime as
 versões e se o PyTorch enxerga a GPU (`GPU ok: True`). Outro Python ou outra
@@ -66,17 +99,17 @@ nano .env               # ou outro editor
 Preencha pelo menos o `HF_TOKEN`. As demais variáveis já vêm com valores
 que funcionam:
 
-| Variável | Para que serve | Padrão |
-|---|---|---|
-| `HF_TOKEN` | baixar o dataset privado | — (obrigatório) |
-| `MODELO`, `MODELO_REVISAO` | modelo-base e o commit fixo no Hub | Qwen/Qwen3-14B, commit `40c0698…` |
-| `DATASET`, `DATASET_REVISAO` | dataset no Hub (ou pasta local) e, opcional, o commit fixo; vazio usa a versão mais recente | RodrigoLimaRFL/rl-enem |
-| `MODELOS_DIR` | onde ficam os pesos | `modelos/` |
-| `RESULTADOS_DIR` | saídas da avaliação | `resultados/` |
-| `TREINOS_DIR` | checkpoints e adaptadores | `treinos/` |
-| `CONFIG` | hiperparâmetros | `configs/rl.yaml` |
-| `HF_HOME` | cache do Hugging Face em outro disco (opcional) | `~/.cache/huggingface` |
-| `WANDB_API_KEY`, `WANDB_PROJECT` | acompanhar o treino online (opcional; use `report_to: wandb` no YAML) | — |
+| Variável                         | Para que serve                                                                              | Padrão                            |
+| -------------------------------- | ------------------------------------------------------------------------------------------- | --------------------------------- |
+| `HF_TOKEN`                       | baixar o dataset privado                                                                    | — (obrigatório)                   |
+| `MODELO`, `MODELO_REVISAO`       | modelo-base e o commit fixo no Hub                                                          | Qwen/Qwen3-14B, commit `40c0698…` |
+| `DATASET`, `DATASET_REVISAO`     | dataset no Hub (ou pasta local) e, opcional, o commit fixo; vazio usa a versão mais recente | RodrigoLimaRFL/rl-enem            |
+| `MODELOS_DIR`                    | onde ficam os pesos                                                                         | `modelos/`                        |
+| `RESULTADOS_DIR`                 | saídas da avaliação                                                                         | `resultados/`                     |
+| `TREINOS_DIR`                    | checkpoints e adaptadores                                                                   | `treinos/`                        |
+| `CONFIG`                         | hiperparâmetros                                                                             | `configs/rl.yaml`                 |
+| `HF_HOME`                        | cache do Hugging Face em outro disco (opcional)                                             | `~/.cache/huggingface`            |
+| `WANDB_API_KEY`, `WANDB_PROJECT` | acompanhar o treino online (opcional; use `report_to: wandb` no YAML)                       | —                                 |
 
 O `.env` não vai para o git. Cada avaliação e cada treino registram o commit
 do modelo e do dataset de fato usados (`modelo_commit`, `dataset_commit`),
@@ -87,7 +120,7 @@ atual, para que a linha de base e as variantes usem os mesmos dados.
 ## 4. Baixar o modelo e o dataset
 
 ```bash
-python scripts/01_baixar_modelo.py
+python 01_baixar_modelo.py
 ```
 
 Baixa o Qwen3-14B (~30 GB) para `modelos/Qwen__Qwen3-14B/` e as quatro
@@ -97,7 +130,7 @@ partições do dataset para o cache, e mostra quantas questões há em cada uma
 ## 5. Teste rápido e calibração (~1 h)
 
 ```bash
-python scripts/02_teste_rapido.py
+python 02_teste_rapido.py
 ```
 
 Faz, nesta ordem:
@@ -117,22 +150,22 @@ O resultado vai para `configs/rl.calibrado.yaml`, que o `03_avaliar.py` e o
 "Usando a calibração de ..."). **Leia o relatório**
 `resultados/teste_rapido/relatorio.md`:
 
-* **Geração:** acurácia, formato correto e idioma do raciocínio nas respostas
+- **Geração:** acurácia, formato correto e idioma do raciocínio nas respostas
   de teste, e duas respostas impressas por inteiro. Se a acurácia estiver
   perto de 20% ou o formato correto perto de 0%, o prompt ou a leitura da
   resposta têm problema: pare e investigue antes de treinar.
-* **Truncamento:** que fração das respostas seria cortada em cada limite.
-* **Tentativas de memória:** qual ajuste coube, o pico de memória e os
+- **Truncamento:** que fração das respostas seria cortada em cada limite.
+- **Tentativas de memória:** qual ajuste coube, o pico de memória e os
   segundos por passo.
-* **Estimativa de duração** de um treino: use-a para planejar quantas
+- **Estimativa de duração** de um treino: use-a para planejar quantas
   variantes cabem no prazo.
 
 Variações úteis:
 
 ```bash
-python scripts/02_teste_rapido.py --sem-memoria       # só ambiente e tamanho (~10 min)
-python scripts/02_teste_rapido.py --nao-gravar        # mede sem mudar a calibração
-python scripts/02_teste_rapido.py --max-treino 6144   # limite de tokens do treino mais baixo
+python 02_teste_rapido.py --sem-memoria       # só ambiente e tamanho (~10 min)
+python 02_teste_rapido.py --nao-gravar        # mede sem mudar a calibração
+python 02_teste_rapido.py --max-treino 6144   # limite de tokens do treino mais baixo
 ```
 
 Para voltar aos valores do `rl.yaml`, apague `configs/rl.calibrado.yaml`.
@@ -142,7 +175,7 @@ hiperparâmetros que mexem na memória (rank da LoRA, `num_generations`).
 ## 6. Linha de base: o modelo sem treino
 
 ```bash
-python scripts/03_avaliar.py avaliar --nome base
+python 03_avaliar.py avaliar --nome base
 ```
 
 Gera 8 respostas por questão na validação, no teste e no teste limpo e grava
@@ -150,7 +183,7 @@ em `resultados/base/`. Antes da rodada completa, dá para conferir o fluxo com
 poucas questões:
 
 ```bash
-python scripts/03_avaliar.py avaliar --nome ensaio --limite 10 --amostras 2
+python 03_avaliar.py avaliar --nome ensaio --limite 10 --amostras 2
 ```
 
 A seção 9 descreve o que sai em cada pasta.
@@ -159,24 +192,24 @@ A seção 9 descreve o que sai em cada pasta.
 
 Uma variante de recompensa por vez (proposta, Seção 3.5):
 
-| Variante | Recompensa |
-|---|---|
-| A | 1 se acerta o gabarito, 0 se erra |
-| B | A + bônus pelo formato `Resposta: X` |
-| C | B − penalidade para respostas longas |
-| D | C + bônus se o raciocínio está em português |
+| Variante | Recompensa                                  |
+| -------- | ------------------------------------------- |
+| A        | 1 se acerta o gabarito, 0 se erra           |
+| B        | A + bônus pelo formato `Resposta: X`        |
+| C        | B − penalidade para respostas longas        |
+| D        | C + bônus se o raciocínio está em português |
 
 Primeiro um ensaio curto, para ver se o treino roda até o fim:
 
 ```bash
-python scripts/04_treinar.py --variante A --nome ensaio_A --max-passos 3 --limite 24
+python 04_treinar.py --variante A --nome ensaio_A --max-passos 3 --limite 24
 ```
 
 Depois o treino de verdade, em segundo plano e com registro em arquivo:
 
 ```bash
 mkdir -p logs
-python scripts/04_treinar.py --variante A 2>&1 | tee logs/treino_A.log
+python 04_treinar.py --variante A 2>&1 | tee logs/treino_A.log
 ```
 
 (dentro do `tmux`; fora dele, use
@@ -191,18 +224,18 @@ aumentado sozinho se o prompt mais longo mais o limite de tokens não couber.
 
 Acompanhar:
 
-* **No terminal:** a TRL imprime a cada passo a recompensa média de cada parcela
+- **No terminal:** a TRL imprime a cada passo a recompensa média de cada parcela
   (`rewards/acerto/mean`, `rewards/formato/mean`, ...), o tamanho médio das
   respostas e a fração truncada.
-* **Ao terminar** (ou se cair), `treinos/grpo_<variante>/curvas_treino.png` mostra
+- **Ao terminar** (ou se cair), `treinos/grpo_<variante>/curvas_treino.png` mostra
   essas curvas e `historico.jsonl` tem os números.
-* **Sinal de problema:** `frac_reward_zero_std` perto de 1 por muito tempo. Quer dizer
+- **Sinal de problema:** `frac_reward_zero_std` perto de 1 por muito tempo. Quer dizer
   que em quase todo grupo as 8 respostas acertam (ou erram) juntas, e o GRPO não aprende.
 
 Se o treino parar no meio, retome do último checkpoint:
 
 ```bash
-python scripts/04_treinar.py --variante A --retomar treinos/grpo_A/checkpoint-150
+python 04_treinar.py --variante A --retomar treinos/grpo_A/checkpoint-150
 ```
 
 Outras opções: `--nome` para outro nome de pasta, `--semente` para repetir uma
@@ -214,7 +247,7 @@ A parada antecipada é feita depois do treino: cada checkpoint é avaliado na
 validação (ENEM 2020-2021, 4 respostas por questão) e fica o melhor.
 
 ```bash
-python scripts/03_avaliar.py checkpoints treinos/grpo_A
+python 03_avaliar.py checkpoints treinos/grpo_A
 ```
 
 Saída em `resultados/checkpoints_grpo_A/`: `por_checkpoint.csv`,
@@ -228,21 +261,21 @@ na etapa seguinte, com o checkpoint já escolhido.
 Com o caminho de `melhor.json`:
 
 ```bash
-python scripts/03_avaliar.py avaliar --nome grpo_A --adaptador treinos/grpo_A/checkpoint-NNN
+python 03_avaliar.py avaliar --nome grpo_A --adaptador treinos/grpo_A/checkpoint-NNN
 ```
 
 Cada avaliação gera em `resultados/<nome>/`:
 
-| Arquivo | Conteúdo |
-|---|---|
-| `config.json` | modelo, adaptador, amostragem, calibração usada, versões, tempo |
-| `amostras.jsonl` | **dado cru**: uma linha por questão × resposta, com o texto gerado, a letra lida, se acertou, tokens, idioma |
-| `tabelas/por_questao.csv` | acertos de cada questão (base das comparações) |
-| `tabelas/resumo.csv` | por partição: acurácia (IC 95%), maj@8, pass@8, tokens, truncadas, formato, raciocínio em português |
-| `tabelas/por_prova.csv`, `por_area.csv`, `por_disciplina.csv`, `por_figura.csv`, `por_lingua_estrangeira.csv` | o mesmo resumo por grupo |
-| `tabelas/curvas_k.csv` | pass@k e maj@k para k = 1 a 8 |
-| `tabelas.md` | todas as tabelas em Markdown |
-| `graficos/` | acurácia por partição e por área, curvas pass@k/maj@k, tamanho das respostas, idioma do raciocínio |
+| Arquivo                                                                                                       | Conteúdo                                                                                                     |
+| ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `config.json`                                                                                                 | modelo, adaptador, amostragem, calibração usada, versões, tempo                                              |
+| `amostras.jsonl`                                                                                              | **dado cru**: uma linha por questão × resposta, com o texto gerado, a letra lida, se acertou, tokens, idioma |
+| `tabelas/por_questao.csv`                                                                                     | acertos de cada questão (base das comparações)                                                               |
+| `tabelas/resumo.csv`                                                                                          | por partição: acurácia (IC 95%), maj@8, pass@8, tokens, truncadas, formato, raciocínio em português          |
+| `tabelas/por_prova.csv`, `por_area.csv`, `por_disciplina.csv`, `por_figura.csv`, `por_lingua_estrangeira.csv` | o mesmo resumo por grupo                                                                                     |
+| `tabelas/curvas_k.csv`                                                                                        | pass@k e maj@k para k = 1 a 8                                                                                |
+| `tabelas.md`                                                                                                  | todas as tabelas em Markdown                                                                                 |
+| `graficos/`                                                                                                   | acurácia por partição e por área, curvas pass@k/maj@k, tamanho das respostas, idioma do raciocínio           |
 
 A **acurácia** é a média, nas questões, da fração das 8 respostas corretas:
 estima a acurácia de uma resposta única. **maj@8** é o voto da maioria e
@@ -252,13 +285,13 @@ Para refazer tabelas e gráficos sem gerar de novo (por exemplo, depois de
 mudar o código do relatório):
 
 ```bash
-python scripts/03_avaliar.py relatorio resultados/grpo_A
+python 03_avaliar.py relatorio resultados/grpo_A
 ```
 
 ## 10. Comparar modelos
 
 ```bash
-python scripts/03_avaliar.py comparar resultados/base resultados/grpo_A
+python 03_avaliar.py comparar resultados/base resultados/grpo_A
 ```
 
 Calcula a diferença B − A em cada partição, questão a questão: bootstrap
@@ -289,18 +322,21 @@ são pequenos; `amostras.jsonl` tem o texto de todas as respostas).
 
 ## 12. Problemas comuns
 
-| Sintoma | Causa provável e solução |
-|---|---|
-| `PyTorch compilado para CUDA 13, mas o driver ... só suporta CUDA 12` | Ambiente instalado sem o script; apague `.venv` e rode `scripts/instalar_ambiente.sh` |
-| `CUDA error: no kernel image` ou `libcudart.so.13` não encontrado | Mesmo caso acima |
-| `401` / `Repository Not Found` ao baixar o dataset | `HF_TOKEN` ausente no `.env` ou sem acesso ao dataset privado |
-| `CUDA out of memory` ou `No available memory for the cache blocks` | Outro processo usando a GPU (`nvidia-smi`), ou a calibração ficou desatualizada: rode `02_teste_rapido.py` de novo |
-| `... já tem checkpoints; use --retomar ou outro --nome` | Já existe um treino com esse nome: retome com `--retomar` ou use outro `--nome` |
-| `... já tem amostras; use --sobrescrever ou outro --nome` | Já existe uma avaliação com esse nome |
-| Acurácia muito baixa e `formato_ok` perto de zero | O modelo não está escrevendo `Resposta: X`; confira as respostas em `amostras.jsonl` |
-| Muitas respostas truncadas no treino (`completions/clipped_ratio` alto) | Limite de tokens curto: rode a calibração com `--max-treino` maior, se houver memória e tempo |
+| Sintoma                                                                 | Causa provável e solução                                                                                           |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `PyTorch compilado para CUDA 13, mas o driver ... só suporta CUDA 12`   | Ambiente instalado sem o script; apague `.venv` e rode `scripts/instalar_ambiente.sh`                              |
+| `CUDA error: no kernel image` ou `libcudart.so.13` não encontrado       | Mesmo caso acima                                                                                                   |
+| `401` / `Repository Not Found` ao baixar o dataset                      | `HF_TOKEN` ausente no `.env` ou sem acesso ao dataset privado                                                      |
+| `CUDA out of memory` ou `No available memory for the cache blocks`      | Outro processo usando a GPU (`nvidia-smi`), ou a calibração ficou desatualizada: rode `02_teste_rapido.py` de novo |
+| `... já tem checkpoints; use --retomar ou outro --nome`                 | Já existe um treino com esse nome: retome com `--retomar` ou use outro `--nome`                                    |
+| `... já tem amostras; use --sobrescrever ou outro --nome`               | Já existe uma avaliação com esse nome                                                                              |
+| Acurácia muito baixa e `formato_ok` perto de zero                       | O modelo não está escrevendo `Resposta: X`; confira as respostas em `amostras.jsonl`                               |
+| Muitas respostas truncadas no treino (`completions/clipped_ratio` alto) | Limite de tokens curto: rode a calibração com `--max-treino` maior, se houver memória e tempo                      |
 
 ## 13. Roteiro sugerido
+
+Com o `run.sh`: `ENSAIO=1 bash run.sh`, ler o relatório da calibração e
+depois `bash run.sh`. Passo a passo:
 
 1. [ ] Instalar, configurar o `.env` e baixar o modelo (seções 2 a 4)
 2. [ ] Rodar o teste rápido e ler o relatório (seção 5)

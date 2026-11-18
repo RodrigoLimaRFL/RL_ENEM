@@ -65,8 +65,16 @@ Figuras entram como texto (`Descrição da imagem: ...`) no enunciado. Os campos
 ## Treino e avaliação (máquina com GPU)
 
 O passo a passo completo, com o que conferir em cada etapa e os problemas
-comuns, está em [`scripts/README.md`](scripts/README.md). Resumo, na máquina
-com a H100 (Linux, Python 3.12):
+comuns, está em [`scripts/README.md`](scripts/README.md). Para rodar tudo de
+uma vez, parando no primeiro erro e retomando de onde parou:
+
+```bash
+cp .env.example .env                   # preencha HF_TOKEN
+ENSAIO=1 bash run.sh                   # fluxo completo com poucas questões
+bash run.sh                            # experimento completo
+```
+
+Etapa por etapa, na máquina com a H100 (Linux, Python 3.12):
 
 ```bash
 bash scripts/instalar_ambiente.sh      # .venv com PyTorch, vLLM, TRL e PEFT
@@ -185,9 +193,10 @@ src/rl_enem/
   review.py, review_ui.html interface web local de revisão das descrições
   publish.py                publica as partições no Hugging Face
   rl/                       prompt, leitura da resposta, recompensas, métricas, relatórios
-scripts/                    instalação, download, teste rápido, avaliação e treino (GPU)
   sources/huggingface.py    ENEM Challenge, maritaca-ai/enem, BLUEX
   sources/inep.py           ENEM 2018-2021 dos PDFs oficiais (caderno ledor)
   sources/vestibular.py     Unicamp e Fuvest dos PDFs oficiais
+scripts/                    instalação, download, teste rápido, avaliação e treino (GPU)
+run.sh                      roda todas as etapas em sequência, parando no primeiro erro
 tests/
 ```
