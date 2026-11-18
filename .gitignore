@@ -31,3 +31,4 @@ modelos/
 resultados/
 treinos/
 configs/*.calibrado.yaml
+logs/
