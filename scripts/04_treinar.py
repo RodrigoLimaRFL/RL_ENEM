@@ -10,8 +10,12 @@ Variantes (src/rl_enem/rl/rewards.py): A = acerto; B = A + formato;
 C = B − comprimento; D = C + raciocínio em português.
 
 O treino usa a partição ``train`` com uma cópia por época (treino.epocas no
-YAML), cada uma com as alternativas embaralhadas de outro jeito, para evitar
-viés de posição. Hiperparâmetros: seções ``grpo`` e ``lora`` do YAML.
+YAML), cada uma com as questões em outra ordem e as alternativas embaralhadas
+de outro jeito, para evitar viés de posição. As cópias ficam em sequência
+(``shuffle_dataset: false``), de modo que cada questão aparece uma vez por
+época. Hiperparâmetros: seções ``grpo`` e ``lora`` do YAML; o
+``vllm_max_model_length`` é aumentado, se preciso, para caber o prompt mais
+longo mais ``max_completion_length``.
 
 Saídas em TREINOS_DIR/<nome>/: checkpoints (adaptadores LoRA) a cada
 grpo.save_steps passos, o adaptador final em ``final/``, ``treino.json``
@@ -35,19 +39,20 @@ import yaml
 
 from rl_enem.rl.calibration import deep_merge
 from rl_enem.rl.config import load_config, load_settings
-from rl_enem.rl.data import load_split
+from rl_enem.rl.data import dataset_commit, load_split, model_commit
+from rl_enem.rl.generation import MODEL_LEN_MARGIN, load_tokenizer
 from rl_enem.rl.prompt import make_item, render
 from rl_enem.rl.rewards import VARIANTS, RewardConfig, trl_reward_funcs
 
 
 def build_dataset(questions: list[dict], tokenizer, epochs: int, seed: int, thinking: bool):
-    """Uma cópia do treino por época, cada uma com as alternativas embaralhadas."""
+    """Uma cópia do treino por época, cada uma em outra ordem e com as alternativas embaralhadas."""
     from datasets import Dataset
 
     rows = []
     for epoch in range(epochs):
         rng = random.Random(seed * 1000 + epoch)
-        for q in questions:
+        for q in rng.sample(questions, len(questions)):
             it = make_item(q, rng)
             rows.append({"prompt": render(tokenizer, it, thinking), "answer": it.answer,
                          "n_alternatives": len(it.alternatives), "id": q["id"], "epoch": epoch})
@@ -111,10 +116,9 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
 
     from peft import LoraConfig
-    from transformers import AutoTokenizer
     from trl import GRPOConfig, GRPOTrainer
 
-    tokenizer = AutoTokenizer.from_pretrained(s.model_path)
+    tokenizer = load_tokenizer(s.model_path, s.model_revision)
     questions = load_split(s.dataset, "train", s.dataset_revision, s.hf_token)
     limit = args.limite or cfg["treino"]["limite_questoes"]
     if limit:
@@ -124,6 +128,16 @@ def main() -> None:
     grpo = dict(cfg["grpo"])
     if args.max_passos:
         grpo["max_steps"] = args.max_passos
+    grpo.setdefault("shuffle_dataset", False)  # as épocas já vêm embaralhadas, em sequência
+    if s.model_path == s.model and s.model_revision:  # modelo não baixado: fixa o commit no Hub
+        grpo["model_init_kwargs"] = {**(grpo.get("model_init_kwargs") or {}), "revision": s.model_revision}
+    # o vLLM corta em silêncio o que passa do contexto; garante prompt mais longo + resposta
+    prompt_max = max(len(ids) for ids in tokenizer(dataset["prompt"])["input_ids"])
+    needed = prompt_max + grpo["max_completion_length"] + MODEL_LEN_MARGIN
+    if grpo.get("use_vllm") and (grpo.get("vllm_max_model_length") or 0) < needed:
+        print(f"vllm_max_model_length: {grpo.get('vllm_max_model_length')} -> {needed} "
+              f"(prompt mais longo: {prompt_max} tokens)")
+        grpo["vllm_max_model_length"] = needed
     training_args = GRPOConfig(output_dir=str(out), run_name=name, seed=seed, **grpo)
     rcfg = RewardConfig.from_config(cfg, grpo["max_completion_length"], cfg["pensamento"])
     trainer = GRPOTrainer(
@@ -138,7 +152,10 @@ def main() -> None:
     meta = {
         "nome": name, "variante": args.variante, "semente": seed, "modelo": s.model,
         "modelo_revisao": s.model_revision, "dataset": s.dataset, "dataset_revisao": s.dataset_revision,
-        "questoes": len(questions), "linhas_treino": len(dataset), "config": cfg,
+        "modelo_commit": model_commit(s.model_dir, s.model_revision),
+        "dataset_commit": dataset_commit(s.dataset, s.dataset_revision, s.hf_token),
+        "questoes": len(questions), "linhas_treino": len(dataset), "prompt_max": prompt_max,
+        "config": cfg, "grpo_efetivo": grpo,
         "inicio": datetime.now().isoformat(timespec="seconds"),
         "versoes": {p: md.version(p) for p in ("torch", "vllm", "trl", "peft", "transformers")},
     }

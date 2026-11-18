@@ -35,6 +35,28 @@ def load_split(source: str, split: str, revision: str | None = None, token: str 
     return _fix(pq.read_table(path).to_pylist())
 
 
+def dataset_commit(source: str, revision: str | None = None, token: str | None = None) -> str | None:
+    """Commit do dataset no Hub que ``load_split`` usa (o mais recente se ``revision`` for None).
+
+    Fica registrado em cada avaliação e treino, mesmo com DATASET_REVISAO vazio.
+    Para uma pasta local ou sem acesso à rede, devolve ``revision``.
+    """
+    if Path(source).exists():
+        return revision
+    try:
+        from huggingface_hub import HfApi
+
+        return HfApi(token=token).dataset_info(source, revision=revision).sha
+    except Exception:  # noqa: BLE001 - só registro; não deve interromper a execução
+        return revision
+
+
+def model_commit(model_dir: Path, revision: str | None = None) -> str | None:
+    """Commit do modelo: o gravado pelo 01_baixar_modelo.py em ``REVISAO``, ou ``revision``."""
+    rev_file = Path(model_dir) / "REVISAO"
+    return rev_file.read_text(encoding="utf-8").strip() if rev_file.exists() else revision
+
+
 def _fix(rows: list[dict]) -> list[dict]:
     for r in rows:
         if isinstance(r.get("meta"), str):  # no Parquet publicado, meta é texto JSON

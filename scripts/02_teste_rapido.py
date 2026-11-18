@@ -57,10 +57,10 @@ from rl_enem.rl.calibration import (
 )
 from rl_enem.rl.config import load_config, load_settings
 from rl_enem.rl.data import SPLITS, load_split
-from rl_enem.rl.prompt import make_item, render
+from rl_enem.rl.generation import MODEL_LEN_MARGIN as MARGIN
+from rl_enem.rl.generation import load_tokenizer, longest_prompt
 
 SCRIPTS = Path(__file__).resolve().parent
-MARGIN = 64  # tokens de folga em max_model_len
 
 
 # 1. Ambiente (sem inicializar a CUDA neste processo) ------------------------------
@@ -169,7 +169,6 @@ def stage_generation(args) -> None:
         parts = components(r["completion"], r["n_tokens"], r["answer"], r["n_alternatives"], rcfg)
         r["recompensas"] = {v: total(parts, v) for v in VARIANTS}
     result["tempo"] = timing
-    result["memoria_pico_gb"] = round(torch.cuda.max_memory_allocated() / 1e9, 1)
     with Path(args.amostras_saida).open("w", encoding="utf-8") as f:
         for r in rows:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
@@ -184,14 +183,17 @@ def run_generation(args, out: Path, prompt_max: int) -> tuple[dict, list[dict]]:
     if args.modelo:
         cmd += ["--modelo", args.modelo]
     log = out / "geracao.log"
-    with log.open("w", encoding="utf-8") as f:
+    # o motor do vLLM roda em outro processo; o pico vem do nvidia-smi
+    with PeakMemory() as peak, log.open("w", encoding="utf-8") as f:
         code = subprocess.run(cmd, stdout=f, stderr=subprocess.STDOUT).returncode
     if code != 0:
-        print(log.read_text(encoding="utf-8")[-4000:])
+        print(log.read_text(encoding="utf-8", errors="replace")[-4000:])
         raise SystemExit(f"A geração falhou (registro em {log}).")
     with samples.open(encoding="utf-8") as fh:
         rows = [json.loads(line) for line in fh]
-    return json.loads(res_path.read_text(encoding="utf-8")), rows
+    result = json.loads(res_path.read_text(encoding="utf-8"))
+    result["memoria_pico_gb"] = round(peak.peak / 1024, 1)
+    return result, rows
 
 
 # 5. Memória ---------------------------------------------------------------------
@@ -335,13 +337,11 @@ def main() -> None:
         print("AVISO:", rep["avisos"][-1])
 
     print("\n== 2. Dados e tamanho dos prompts")
-    from transformers import AutoTokenizer
-
-    tokenizer = AutoTokenizer.from_pretrained(s.model_path)
+    tokenizer = load_tokenizer(s.model_path, s.model_revision)
     prompt_max = {}
     for sp in SPLITS:
         qs = load_split(s.dataset, sp, s.dataset_revision, s.hf_token)
-        prompt_max[sp] = max(len(tokenizer(render(tokenizer, make_item(q), cfg["pensamento"]))["input_ids"]) for q in qs)
+        prompt_max[sp] = longest_prompt(tokenizer, qs, cfg["pensamento"])
         print(f"{sp:>10}: {len(qs)} questões; prompt mais longo: {prompt_max[sp]} tokens")
     rep["prompt_max"] = prompt_max
     longest, longest_train = max(prompt_max.values()), prompt_max["train"]

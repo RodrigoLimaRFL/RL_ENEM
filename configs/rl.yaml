@@ -58,6 +58,7 @@ grpo:
   per_device_train_batch_size: 4
   gradient_accumulation_steps: 16
   num_train_epochs: 1         # as épocas vêm das cópias embaralhadas (treino.epocas)
+  shuffle_dataset: false      # as cópias ficam em sequência: cada questão uma vez por época
   learning_rate: 1.0e-5       # LoRA em RL: ~10x o usado em ajuste completo (a calibrar)
   lr_scheduler_type: constant_with_warmup
   warmup_steps: 10
@@ -74,7 +75,8 @@ grpo:
   vllm_mode: colocate
   vllm_gpu_memory_utilization: 0.45  # pesos do vLLM (~30 GB) + cache; a calibrar
   vllm_enable_sleep_mode: true       # libera a memória do vLLM durante a otimização
-  vllm_max_model_length: 6144        # prompt mais longo do treino (1.039) + max_completion_length
+  vllm_max_model_length: 6144        # prompt mais longo do treino (1.039) + max_completion_length;
+                                     # o 04_treinar.py aumenta se não couber
   gradient_checkpointing: true
   bf16: true
   model_init_kwargs:
@@ -82,6 +84,7 @@ grpo:
     attn_implementation: sdpa
   logging_steps: 1
   log_completions: true
+  num_completions_to_print: 2       # sem isso, as 64 respostas de cada passo vão para o terminal
   save_strategy: steps
   save_steps: 25
   report_to: none             # "wandb" ou "tensorboard" para acompanhar online

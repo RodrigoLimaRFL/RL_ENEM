@@ -70,7 +70,7 @@ que funcionam:
 |---|---|---|
 | `HF_TOKEN` | baixar o dataset privado | — (obrigatório) |
 | `MODELO`, `MODELO_REVISAO` | modelo-base e o commit fixo no Hub | Qwen/Qwen3-14B, commit `40c0698…` |
-| `DATASET`, `DATASET_REVISAO` | dataset no Hub ou pasta local | RodrigoLimaRFL/rl-enem |
+| `DATASET`, `DATASET_REVISAO` | dataset no Hub (ou pasta local) e, opcional, o commit fixo; vazio usa a versão mais recente | RodrigoLimaRFL/rl-enem |
 | `MODELOS_DIR` | onde ficam os pesos | `modelos/` |
 | `RESULTADOS_DIR` | saídas da avaliação | `resultados/` |
 | `TREINOS_DIR` | checkpoints e adaptadores | `treinos/` |
@@ -78,7 +78,11 @@ que funcionam:
 | `HF_HOME` | cache do Hugging Face em outro disco (opcional) | `~/.cache/huggingface` |
 | `WANDB_API_KEY`, `WANDB_PROJECT` | acompanhar o treino online (opcional; use `report_to: wandb` no YAML) | — |
 
-O `.env` não vai para o git.
+O `.env` não vai para o git. Cada avaliação e cada treino registram o commit
+do modelo e do dataset de fato usados (`modelo_commit`, `dataset_commit`),
+mesmo com `MODELO_REVISAO`/`DATASET_REVISAO` vazios. Se for republicar o
+dataset no meio dos experimentos, fixe antes o `DATASET_REVISAO` com o commit
+atual, para que a linha de base e as variantes usem os mesmos dados.
 
 ## 4. Baixar o modelo e o dataset
 
@@ -179,9 +183,11 @@ python scripts/04_treinar.py --variante A 2>&1 | tee logs/treino_A.log
 `nohup python scripts/04_treinar.py --variante A > logs/treino_A.log 2>&1 &`).
 
 Repita para B, C e D. O treino usa as 1.593 questões do treino com 2 épocas
-(cada uma com as alternativas embaralhadas de outro jeito), 8 questões × 8
+(cada uma com as questões em outra ordem e as alternativas embaralhadas de
+outro jeito; uma época termina antes de a outra começar), 8 questões × 8
 respostas por passo, e salva um checkpoint a cada 25 passos em
-`treinos/grpo_<variante>/`.
+`treinos/grpo_<variante>/`. O contexto do vLLM (`vllm_max_model_length`) é
+aumentado sozinho se o prompt mais longo mais o limite de tokens não couber.
 
 Acompanhar:
 

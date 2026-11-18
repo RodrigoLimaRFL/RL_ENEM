@@ -24,21 +24,49 @@ class Adapter:
     uid: int  # identificador numérico exigido pelo LoRARequest do vLLM
 
 
+# valores aceitos por max_lora_rank no vLLM (vllm/config/lora.py)
+VLLM_LORA_RANKS = (1, 8, 16, 32, 64, 128, 256, 320, 512)
+MODEL_LEN_MARGIN = 64  # tokens de folga em max_model_len
+
+
+def vllm_lora_rank(r: int) -> int:
+    """Menor ``max_lora_rank`` aceito pelo vLLM que comporta um LoRA de posto ``r``."""
+    for v in VLLM_LORA_RANKS:
+        if v >= r:
+            return v
+    raise ValueError(f"posto de LoRA {r} acima do máximo do vLLM ({VLLM_LORA_RANKS[-1]})")
+
+
+def longest_prompt(tokenizer, questions: list[dict], thinking: bool = True) -> int:
+    """Tokens do prompt mais longo (alternativas na ordem original)."""
+    return max(len(tokenizer(render(tokenizer, make_item(q), thinking))["input_ids"]) for q in questions)
+
+
+def model_len(prompt_tokens: int, max_tokens: int) -> int:
+    """``max_model_len`` que comporta o prompt mais longo mais ``max_tokens`` gerados.
+
+    O vLLM não recusa um pedido cujo prompt + max_tokens passe de max_model_len:
+    ele para a geração antes, em silêncio. Por isso o contexto é calculado a
+    partir das questões, e não só lido do YAML.
+    """
+    return prompt_tokens + max_tokens + MODEL_LEN_MARGIN
+
+
 def make_llm(model_path: str, cfg_eval: dict, seed: int, revision: str | None = None,
-             lora_rank: int | None = None):
+             lora_rank: int | None = None, max_model_len: int | None = None):
     from vllm import LLM
 
     kwargs = dict(
         model=model_path,
         dtype="bfloat16",
-        max_model_len=cfg_eval["max_model_len"],
+        max_model_len=max_model_len or cfg_eval["max_model_len"],
         gpu_memory_utilization=cfg_eval["gpu_memory_utilization"],
         seed=seed,
     )
     if revision and not Path(model_path).exists():  # revisão só vale para o Hub
         kwargs["revision"] = revision
     if lora_rank:
-        kwargs.update(enable_lora=True, max_lora_rank=lora_rank, max_loras=1)
+        kwargs.update(enable_lora=True, max_lora_rank=vllm_lora_rank(lora_rank), max_loras=1)
     return LLM(**kwargs)
 
 
