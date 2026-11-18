@@ -190,3 +190,57 @@ def test_report_and_comparison(tmp_path):
     assert (tmp_path / "base" / "tabelas.md").read_text(encoding="utf-8").startswith("# Avaliação: base")
     res = compare(tmp_path / "base", tmp_path / "treinado", tmp_path / "cmp")
     assert (res["diferenca"] > 0).all() and (tmp_path / "cmp" / "comparacao.png").exists()
+
+
+# Contexto do vLLM, posto da LoRA e registro das versões ----------------------------
+class _FakeTokenizer:
+    """Um token por caractere; o chat template só envolve a mensagem."""
+
+    def apply_chat_template(self, messages, tokenize=False, add_generation_prompt=True, enable_thinking=True):
+        return f"<user>{messages[0]['content']}</user><assistant>"
+
+    def __call__(self, text):
+        if isinstance(text, list):
+            return {"input_ids": [list(t) for t in text]}
+        return {"input_ids": list(text)}
+
+
+def test_model_len_covers_longest_prompt():
+    from rl_enem.rl.generation import MODEL_LEN_MARGIN, longest_prompt, model_len
+
+    tok = _FakeTokenizer()
+    long_q = {**Q, "id": "y", "statement": "x" * 500}
+    n = longest_prompt(tok, [Q, long_q])
+    assert n > 500 and n == len(tok.apply_chat_template([{"content": user_message(make_item(long_q))}]))
+    assert model_len(n, 4096) == n + 4096 + MODEL_LEN_MARGIN
+
+
+def test_vllm_lora_rank_rounds_up_to_allowed_value():
+    from rl_enem.rl.generation import vllm_lora_rank
+
+    assert [vllm_lora_rank(r) for r in (1, 4, 8, 16, 24, 32)] == [1, 8, 8, 16, 32, 32]
+    with pytest.raises(ValueError):
+        vllm_lora_rank(1024)
+
+
+def test_commits_for_local_sources(tmp_path):
+    from rl_enem.rl.data import dataset_commit, model_commit
+
+    assert dataset_commit(str(tmp_path), None) is None  # pasta local: não há commit
+    assert model_commit(tmp_path, "abc") == "abc"
+    (tmp_path / "REVISAO").write_text("40c0698\n", encoding="utf-8")
+    assert model_commit(tmp_path, None) == "40c0698"
+
+
+def test_per_question_handles_all_missing_foreign_language(tmp_path):
+    from rl_enem.rl.report import per_question
+
+    rows = [{"split": "val", "id": f"q{i}", "exam": "ENEM", "year": 2020, "area": "humanas", "subjects": None,
+             "has_figure": False, "foreign_language": None, "answer": "A", "sample": 0, "letter": "A",
+             "correct": True, "n_tokens": 10, "truncated": False, "format_ok": True, "lang": "pt"} for i in range(3)]
+    path = tmp_path / "a.jsonl"
+    path.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+    import pandas as pd
+
+    pq = per_question(pd.read_json(path, lines=True))
+    assert list(pq["foreign_language"]) == ["-"] * 3 and list(pq["subjects"]) == [""] * 3

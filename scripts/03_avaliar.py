@@ -33,7 +33,7 @@ from datetime import datetime
 from pathlib import Path
 
 from rl_enem.rl.config import load_config, load_settings
-from rl_enem.rl.data import load_split
+from rl_enem.rl.data import dataset_commit, load_split, model_commit
 from rl_enem.rl.report import compare, per_question, summarize, write_report
 
 
@@ -56,11 +56,18 @@ def _lora_rank(adapter: str | None, cfg: dict) -> int | None:
     if not adapter:
         return None
     path = Path(adapter) / "adapter_config.json"
-    return json.loads(path.read_text())["r"] if path.exists() else cfg["lora"]["r"]
+    return json.loads(path.read_text(encoding="utf-8"))["r"] if path.exists() else cfg["lora"]["r"]
+
+
+def _revisions(s) -> dict:
+    """Commits de fato usados (registrados mesmo com MODELO_REVISAO/DATASET_REVISAO vazios)."""
+    return {"modelo_commit": model_commit(s.model_dir, s.model_revision),
+            "dataset_commit": dataset_commit(s.dataset, s.dataset_revision, s.hf_token)}
 
 
 def cmd_avaliar(args, s, cfg) -> None:
-    from rl_enem.rl.generation import Adapter, generate, load_tokenizer, make_llm, sampling_params
+    from rl_enem.rl.generation import (Adapter, generate, load_tokenizer, longest_prompt, make_llm, model_len,
+                                       sampling_params)
 
     ev = cfg["avaliacao"]
     k = args.amostras or ev["amostras"]
@@ -78,19 +85,25 @@ def cmd_avaliar(args, s, cfg) -> None:
         "amostragem": {x: ev[x] for x in ("temperature", "top_p", "top_k", "min_p")},
         "semente": cfg["semente"], "limite": args.limite, "calibracao": cfg.get("_calibracao"),
         "inicio": datetime.now().isoformat(timespec="seconds"),
-        "versoes": _versions(),
+        "versoes": _versions(), **_revisions(s),
     }
+    if args.adaptador and not (Path(args.adaptador) / "adapter_config.json").exists():
+        raise SystemExit(f"{args.adaptador} não tem adapter_config.json")
     tokenizer = load_tokenizer(s.model_path, s.model_revision)
-    llm = make_llm(s.model_path, ev, cfg["semente"], s.model_revision, _lora_rank(args.adaptador, cfg))
+    questions = {}
+    for split in splits:
+        qs = load_split(s.dataset, split, s.dataset_revision, s.hf_token)
+        questions[split] = qs[: args.limite] if args.limite else qs
+    context = model_len(max(longest_prompt(tokenizer, qs, cfg["pensamento"]) for qs in questions.values()),
+                        max_tokens)
+    config["max_model_len"] = context
+    llm = make_llm(s.model_path, ev, cfg["semente"], s.model_revision, _lora_rank(args.adaptador, cfg), context)
     adapter = Adapter("adaptador", args.adaptador, 1) if args.adaptador else None
     params = sampling_params(ev, k, max_tokens, cfg["semente"])
 
     timing = {}
     with (run_dir / "amostras.jsonl").open("w", encoding="utf-8") as f:
-        for split in splits:
-            qs = load_split(s.dataset, split, s.dataset_revision, s.hf_token)
-            if args.limite:
-                qs = qs[: args.limite]
+        for split, qs in questions.items():
             rows, stats = generate(llm, tokenizer, qs, split, params, cfg["pensamento"], adapter, run=args.nome)
             timing[split] = stats
             for r in rows:
@@ -109,7 +122,8 @@ def cmd_checkpoints(args, s, cfg) -> None:
     """Avalia todos os checkpoints de um treino num só motor vLLM (um LoRA por vez)."""
     import pandas as pd
 
-    from rl_enem.rl.generation import Adapter, generate, load_tokenizer, make_llm, sampling_params
+    from rl_enem.rl.generation import (Adapter, generate, load_tokenizer, longest_prompt, make_llm, model_len,
+                                       sampling_params)
 
     train_dir = Path(args.treino)
     ckpts = sorted((p for p in train_dir.glob("checkpoint-*") if (p / "adapter_config.json").exists()),
@@ -129,7 +143,8 @@ def cmd_checkpoints(args, s, cfg) -> None:
     out.mkdir(parents=True, exist_ok=True)
 
     tokenizer = load_tokenizer(s.model_path, s.model_revision)
-    llm = make_llm(s.model_path, ev, cfg["semente"], s.model_revision, _lora_rank(str(ckpts[0]), cfg))
+    context = model_len(longest_prompt(tokenizer, qs, cfg["pensamento"]), max_tokens)
+    llm = make_llm(s.model_path, ev, cfg["semente"], s.model_revision, _lora_rank(str(ckpts[0]), cfg), context)
     params = sampling_params(ev, k, max_tokens, cfg["semente"])
     rows = []
     with (out / "amostras.jsonl").open("w", encoding="utf-8") as f:

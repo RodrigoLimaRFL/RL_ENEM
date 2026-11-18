@@ -48,9 +48,11 @@ def per_question(df: pd.DataFrame) -> pd.DataFrame:
         n, c = len(g), int(g["correct"].sum())
         rows.append({
             "split": split, "id": qid, "exam": first["exam"], "year": first["year"],
-            "area": first["area"], "subjects": ";".join(first["subjects"] or []),
+            "area": first["area"],
+            "subjects": ";".join(first["subjects"]) if isinstance(first["subjects"], list) else "",
             "has_figure": bool(first["has_figure"]),
-            "foreign_language": first["foreign_language"] or "-",
+            # None vira NaN no pandas quando a coluna inteira é vazia
+            "foreign_language": first["foreign_language"] if isinstance(first["foreign_language"], str) else "-",
             "n": n, "acertos": c, "acuracia": c / n,
             "maj_correta": majority(list(g["letter"])) == first["answer"],
             "pass": pass_at_k(n, c, n),
