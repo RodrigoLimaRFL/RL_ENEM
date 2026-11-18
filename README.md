@@ -118,7 +118,7 @@ modelo e da GPU:
   da validação com teto de 16.384 tokens e escolhe o menor limite (em degraus
   de 1.024 a 16.384) que corta no máximo 5% das respostas no treino
   (`grpo.max_completion_length`, até 8.192) e 1% na avaliação
-  (`avaliacao.max_tokens`). Os `max_model_len` seguem do prompt mais longo.
+  (`avaliacao.max_tokens`). O contexto do vLLM segue do prompt mais longo.
 * **Memória:** roda 2 passos de treino de verdade, em processos separados, com
   as respostas forçadas ao limite (pior caso), testando a fração da GPU do vLLM
   e o micro-lote do mais rápido ao mais conservador (sempre 64 respostas por
