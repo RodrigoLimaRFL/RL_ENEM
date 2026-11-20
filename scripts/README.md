@@ -352,6 +352,7 @@ um clone), para saber depois com que código cada resultado foi gerado.
 | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `PyTorch compilado para CUDA 13, mas o driver ... só suporta CUDA 12`   | Ambiente instalado sem o script; apague `.venv` e rode `instalar_ambiente.sh`                                      |
 | `CUDA error: no kernel image` ou `libcudart.so.13` não encontrado       | Mesmo caso acima                                                                                                   |
+| `Could not load this library: .../torchcodec/libtorchcodec_image.so`    | torchcodec do PyPI (CUDA 13) num driver de CUDA 12: rode de novo `bash instalar_ambiente.sh`, que fixa a versão `+cu129` |
 | `401` / `Repository Not Found` ao baixar o dataset                      | `HF_TOKEN` ausente no `.env` ou sem acesso ao dataset privado                                                      |
 | `CUDA out of memory` ou `No available memory for the cache blocks`      | Outro processo usando a GPU (`nvidia-smi`), ou a calibração ficou desatualizada: rode `02_teste_rapido.py` de novo |
 | `... já tem checkpoints; use --retomar ou outro --nome`                 | Já existe um treino com esse nome: retome com `--retomar` ou use outro `--nome`                                    |

@@ -100,8 +100,23 @@ def environment() -> dict:
     return info
 
 
+def vllm_import_error() -> str | None:
+    """Erro ao importar o motor do vLLM (num processo à parte), ou None se importar.
+
+    ``import vllm`` sozinho não carrega quase nada; é no ``from vllm import LLM``
+    que um pacote compilado para a CUDA errada (vLLM, torchcodec...) falha.
+    """
+    res = subprocess.run([sys.executable, "-c", "from vllm import LLM"], capture_output=True, text=True)
+    if res.returncode == 0:
+        return None
+    lines = [ln for ln in res.stderr.strip().splitlines() if ln.strip()]
+    return "\n    ".join(lines[-3:]) or f"código {res.returncode}"
+
+
 def check_environment(info: dict) -> list[str]:
     problems = [f"{pkg} não está instalado." for pkg in GPU_PACKAGES if info.get(pkg) is None]
+    if info.get("vllm") and (err := vllm_import_error()):
+        problems.append(f"o vLLM não carrega (rode de novo o instalar_ambiente.sh):\n    {err}")
     if "," not in info["nvidia_smi"]:
         return [f"nvidia-smi não respondeu: {info['nvidia_smi']}", *problems]
     driver = info["nvidia_smi"].split(",")[1].strip()
