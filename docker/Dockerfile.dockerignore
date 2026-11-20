@@ -1,0 +1,11 @@
+# O contexto da construção é scripts/; nada de segredos nem saídas na imagem.
+.env
+.venv/
+**/__pycache__/
+modelos/
+resultados/
+treinos/
+logs/
+saida/
+configs/*.calibrado.yaml
+*.zip

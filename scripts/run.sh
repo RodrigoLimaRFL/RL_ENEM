@@ -91,7 +91,8 @@ fi
 # 0. Ambiente -------------------------------------------------------------------
 if ! pular instalar; then
   if [[ -z "${VIRTUAL_ENV:-}" ]]; then
-    if [[ ! -x .venv/bin/python ]]; then
+    # a marca é gravada no fim de uma instalação bem-sucedida (e falta em .venv antigos)
+    if [[ ! -f .venv/.instalado ]]; then
       etapa instalar bash instalar_ambiente.sh
     fi
     # shellcheck disable=SC1091

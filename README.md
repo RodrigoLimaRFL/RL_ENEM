@@ -131,6 +131,21 @@ registram em cada execução. O relatório fica em
 `scripts/resultados/teste_rapido/relatorio.md`. Para refazer, rode o teste de novo;
 para voltar aos valores do `rl.yaml`, apague o arquivo calibrado.
 
+### Teste local em Docker
+
+Antes de mandar a pasta para o servidor, dá para rodar o fluxo inteiro
+(`ENSAIO=1 bash run.sh`) num contêiner CUDA 12.4 com só o conteúdo de
+`scripts/` e um modelo pequeno (Qwen3-0.6B), numa GPU local de 8 GB ou mais:
+
+```bash
+bash docker/teste_local.sh
+```
+
+O contêiner instala os mesmos pacotes `+cu129` do cluster (`DRIVER_NVIDIA=550`)
+e não tem o CUDA Toolkit (sem `nvcc`), como pior caso. As saídas ficam em
+`docker/saida/` (fora do git). No Windows, o WSL precisa de memória suficiente
+(16 GB no `.wslconfig`).
+
 ## Publicação no Hugging Face
 
 ```bash

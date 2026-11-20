@@ -106,7 +106,8 @@ def main() -> None:
         questions = random.Random(seed).sample(questions, min(limit, len(questions)))
     epochs = cfg["treino"]["epocas"]
     dataset = build_dataset(questions, tokenizer, epochs, seed, cfg["pensamento"])
-    prompt_max = max(len(ids) for ids in tokenizer(dataset["prompt"])["input_ids"])
+    # list(): no datasets 5.x, dataset["prompt"] é uma coluna preguiçosa, que o tokenizador recusa
+    prompt_max = max(len(ids) for ids in tokenizer(list(dataset["prompt"]))["input_ids"])
     grpo = grpo_settings(cfg, s, args.max_passos, prompt_max)
 
     trainer = GRPOTrainer(
