@@ -32,3 +32,7 @@ resultados/
 treinos/
 scripts/configs/*.calibrado.yaml
 logs/
+
+# Teste local em Docker
+docker/saida/
+docker/*.log
