@@ -3,6 +3,7 @@
 #
 #   bash instalar_ambiente.sh                    # cria .venv (nesta pasta) com Python 3.12
 #   PYTHON=python3.12 VENV=/outro/lugar/.venv bash instalar_ambiente.sh
+#   DRIVER_NVIDIA=550 bash instalar_ambiente.sh  # instala como se o driver fosse o 550
 #
 # Não depende do resto do repositório: basta a pasta scripts/.
 #
@@ -23,7 +24,8 @@ cd "$(dirname "$0")"
 PYTHON=${PYTHON:-python3.12}
 VENV=${VENV:-.venv}
 
-driver=$(nvidia-smi --query-gpu=driver_version --format=csv,noheader | head -1)
+# DRIVER_NVIDIA=550 força a escolha dos pacotes (para testar o caminho de CUDA 12 noutra máquina)
+driver=${DRIVER_NVIDIA:-$(nvidia-smi --query-gpu=driver_version --format=csv,noheader | head -1)}
 major=${driver%%.*}
 echo "Driver NVIDIA: $driver"
 if (( major >= 580 )); then
@@ -62,4 +64,6 @@ print("torch", torch.__version__, "CUDA", torch.version.cuda, "GPU ok:", torch.c
 print(" | ".join(f"{p} {md.version(p)}" for p in ("vllm", "torchcodec", "torchvision", "torchaudio",
                                                   "trl", "peft", "transformers")))
 EOF
+# o run.sh só pula a instalação com esta marca: um .venv de instalação incompleta é refeito
+date > "$VENV/.instalado"
 echo "Ambiente pronto. Ative com: source $(cd "$VENV" && pwd)/bin/activate"

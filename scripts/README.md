@@ -41,7 +41,8 @@ ENSAIO=1 bash run.sh      # primeiro o fluxo com poucas questões e passos
 bash run.sh               # depois o experimento completo (dias)
 ```
 
-Faz a instalação (se não houver `.venv`), o download, a calibração, a linha
+Faz a instalação (se o `.venv` não tiver a marca `.venv/.instalado`, gravada
+no fim de uma instalação bem-sucedida), o download, a calibração, a linha
 de base e, para cada variante, o treino, a escolha do checkpoint pela
 validação, a avaliação desse checkpoint e a comparação com a base. Os
 registros de cada etapa ficam em `logs/<data>/<etapa>.log`.
@@ -98,7 +99,10 @@ PyTorch e vLLM compatível:
 Em seguida instala TRL 1.18.1, PEFT e as dependências de `requirements.txt`,
 e no fim imprime as versões e se o PyTorch enxerga a GPU (`GPU ok: True`).
 Outro Python ou outra pasta para o ambiente:
-`PYTHON=python3.12 VENV=/caminho/.venv bash instalar_ambiente.sh`.
+`PYTHON=python3.12 VENV=/caminho/.venv bash instalar_ambiente.sh`. Para
+escolher os pacotes como se o driver fosse outro (por exemplo, testar numa
+máquina com driver novo o que o cluster vai instalar):
+`DRIVER_NVIDIA=550 bash instalar_ambiente.sh`.
 
 Em toda sessão nova, ative o ambiente antes de rodar qualquer script:
 `source .venv/bin/activate`.
