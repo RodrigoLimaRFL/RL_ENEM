@@ -73,12 +73,13 @@ grpo:
   use_vllm: true
   vllm_mode: colocate
   vllm_gpu_memory_utilization: 0.45  # pesos do vLLM (~30 GB) + cache; a calibrar
-  vllm_enable_sleep_mode: true       # libera a memória do vLLM durante a otimização
+  vllm_enable_sleep_mode: false      # como no treino do cluster (true libera a memória do vLLM durante a otimização)
   vllm_max_model_length: 6144        # prompt mais longo do treino (1.039) + max_completion_length;
                                      # o 04_treinar.py aumenta se não couber
   gradient_checkpointing: true
   bf16: true
   model_init_kwargs:
+    device_map: cuda:0
     dtype: bfloat16
     attn_implementation: sdpa
   logging_steps: 1
