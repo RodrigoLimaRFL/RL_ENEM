@@ -43,9 +43,9 @@ treino:
   limite_questoes: null       # use um número pequeno para depurar
   # Só as questões que dão sinal ao GRPO (0 < acerto < 1): selecao.json gravado por
   # "05_selecionar.py dificuldade" (caminho relativo a scripts/). null: todo o treino.
+  # O run.sh já passa a seleção e a temperatura escolhida com --sobrepor.
   selecao: null
-  # Questões a tirar do treino (gabarito errado, anulada...): CSV com coluna id, ou
-  # texto com um id por linha. Pode ser o auditoria.csv filtrado pela coluna decisao.
+  # Questões a tirar do treino: CSV com coluna id, ou texto com um id por linha.
   excluir: null
 
 lora:                         # peft.LoraConfig
