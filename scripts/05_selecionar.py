@@ -1,19 +1,23 @@
 #!/usr/bin/env python
 """Escolha das questões de treino que dão sinal ao GRPO e lista para revisar o gabarito.
 
-    # 1. temperatura das respostas no treino: fração de grupos com sinal em cada uma
+    # 1. temperatura das respostas no treino: fração de grupos com sinal em cada uma;
+    #    a escolhida (choose_temperature) fica em resultados/temperaturas/escolha.json
     python 05_selecionar.py temperaturas --temperaturas 0.6 0.8 1.0 1.2
 
     # 2. dificuldade de cada questão do treino na temperatura escolhida (K amostras)
-    python 05_selecionar.py dificuldade --temperatura 1.0 --amostras 16
+    python 05_selecionar.py dificuldade --temperatura resultados/temperaturas/escolha.json
 
-    # 3. possíveis erros de gabarito em quaisquer amostras (treino ou avaliação)
-    python 05_selecionar.py auditoria resultados/dificuldade/amostras.jsonl resultados/base/amostras.jsonl
+    # 3. treino só nas questões selecionadas, na temperatura escolhida
+    python 04_treinar.py --variante A --sobrepor resultados/dificuldade/sobrepor.yaml
+
+    # opcional: questões nunca acertadas em que as amostras concordam numa outra letra
+    python 05_selecionar.py auditoria resultados/dificuldade/amostras.jsonl
 
 O passo 2 grava RESULTADOS_DIR/dificuldade/selecao.json com as questões em que
-o modelo acerta às vezes (0 < p < 1, e p <= --maximo); com ``treino.selecao``
-apontando para esse arquivo no YAML, o 04_treinar.py treina só nelas. Questões
-com gabarito errado confirmado vão para ``treino.excluir`` (CSV com coluna id).
+o modelo acerta às vezes (0 < p < 1, e p <= --maximo) e sobrepor.yaml, com
+``treino.selecao`` apontando para ela e ``grpo.temperature``. O run.sh faz os
+três passos sozinho.
 
 As respostas usam a amostragem e o limite de tokens do treino (seção grpo do
 YAML) e as alternativas embaralhadas, como no treino; só a temperatura muda.
@@ -22,18 +26,21 @@ YAML) e as alternativas embaralhadas, como no treino; só a temperatura muda.
 from __future__ import annotations
 
 import argparse
+import json
 import random
 from datetime import datetime
 
 import pandas as pd
+import yaml
 
-from enem_rl.config import load_config, load_settings, provenance
+from enem_rl.config import load_config, load_settings, provenance, resolve
 from enem_rl.data import load_questions, load_split, write_json, write_jsonl
 from enem_rl.generation import generate, open_engine, sampling_params
 from enem_rl.parsing import THINK_END
 from enem_rl.prompt import LETTERS
 from enem_rl.report import _md
-from enem_rl.selection import audit_candidates, difficulty, group_stats, original_letter, select
+from enem_rl.selection import (audit_candidates, choose_temperature, difficulty, group_stats,
+                               original_letter, select)
 
 
 def now() -> str:
@@ -43,6 +50,16 @@ def now() -> str:
 def train_params(cfg: dict, temperature: float, k: int, max_tokens: int):
     """Amostragem do treino (seção grpo) com outra temperatura."""
     return sampling_params({**cfg["grpo"], "temperature": temperature}, k, max_tokens, cfg["semente"])
+
+
+def read_temperature(value: str | None, cfg: dict) -> float:
+    """Número, ``escolha.json`` do passo ``temperaturas`` ou, sem valor, ``grpo.temperature``."""
+    if value is None:
+        return float(cfg["grpo"]["temperature"])
+    try:
+        return float(value)
+    except ValueError:
+        return float(json.loads(resolve(value).read_text(encoding="utf-8"))["temperatura"])
 
 
 def cmd_temperaturas(args, s, cfg) -> None:
@@ -66,19 +83,22 @@ def cmd_temperaturas(args, s, cfg) -> None:
 
     table = group_stats(pd.concat(tables), ["temperatura"])
     table.to_csv(out / "temperaturas.csv", index=False)
+    choice = choose_temperature(table, args.queda_max, args.truncadas_max)
     (out / "temperaturas.md").write_text(
         f"# Temperatura das respostas no treino\n\n{len(questions)} questões do treino, {args.amostras} "
         f"respostas cada, até {max_tokens} tokens. `com_sinal`: fração das questões com acertos e erros "
-        "(as que dão gradiente no GRPO).\n\n" + _md(table) + "\n", encoding="utf-8")
+        "(as que dão gradiente no GRPO).\n\n" + _md(table) + "\n\n"
+        f"Escolhida: **T={choice['temperatura']}** ({choice['criterio']}).\n", encoding="utf-8")
     write_json(out / "config.json", {"questoes": len(questions), "amostras": args.amostras, "max_tokens": max_tokens,
                                      "temperaturas": args.temperaturas, "tempo": tempo, "fim": now(), **provenance(s)})
+    # gravada por último: o run.sh considera o passo concluído quando ela existe
+    write_json(out / "escolha.json", {**choice, "fim": now()})
     print(table.to_string(index=False))
-    print("\nEscolha a maior temperatura antes de a acurácia cair muito ou as respostas truncadas subirem;"
-          f" resultados em {out}")
+    print(f"\nTemperatura escolhida: {choice['temperatura']} ({choice['criterio']}); resultados em {out}")
 
 
 def cmd_dificuldade(args, s, cfg) -> None:
-    temperature = cfg["grpo"]["temperature"] if args.temperatura is None else args.temperatura
+    temperature = read_temperature(args.temperatura, cfg)
     max_tokens = args.max_tokens or cfg["grpo"]["max_completion_length"]
     out = s.results_dir / args.nome
     out.mkdir(parents=True, exist_ok=True)
@@ -91,6 +111,8 @@ def cmd_dificuldade(args, s, cfg) -> None:
     table = difficulty(pd.DataFrame(rows))
     table.to_csv(out / "por_questao.csv", index=False)
     chosen = select(table, args.maximo)
+    if chosen.empty:
+        raise SystemExit(f"nenhuma das {len(table)} questões tem acertos e erros: aumente --amostras ou a temperatura")
     stats = group_stats(table, ["split"]).iloc[0].to_dict()
     write_json(out / "selecao.json", {
         "criterio": f"0 < acertos < {args.amostras} e p <= {args.maximo}",
@@ -98,10 +120,13 @@ def cmd_dificuldade(args, s, cfg) -> None:
         "questoes": len(table), "selecionadas": len(chosen), "estatisticas": stats,
         "tempo": tempo, "fim": now(), **provenance(s), "ids": sorted(chosen["id"]),
     })
-    _write_audit(pd.DataFrame(rows), out, args.fracao, s)
+    # para o 04_treinar.py --sobrepor; gravado por último (o run.sh o usa como marca de concluído)
+    (out / "sobrepor.yaml").write_text(yaml.safe_dump(
+        {"treino": {"selecao": str(out / "selecao.json")}, "grpo": {"temperature": temperature}},
+        allow_unicode=True), encoding="utf-8")
     print(f"{len(chosen)} de {len(table)} questões com sinal (p entre 0 e 1, p <= {args.maximo}); "
           f"todas certas {stats['todas_certas']:.1%}, todas erradas {stats['todas_erradas']:.1%}.")
-    print(f"Seleção em {out / 'selecao.json'}: aponte treino.selecao para ela no YAML.")
+    print(f"Seleção em {out / 'selecao.json'}; para treinar nela: 04_treinar.py --sobrepor {out / 'sobrepor.yaml'}")
 
 
 def cmd_auditoria(args, s, cfg) -> None:
@@ -155,9 +180,13 @@ def main() -> None:
     t.add_argument("--questoes", type=int, default=256, help="questões do treino sorteadas")
     t.add_argument("--amostras", type=int, default=16)
     t.add_argument("--nome", default="temperaturas")
+    t.add_argument("--queda-max", type=float, default=0.05,
+                   help="queda máxima da acurácia em relação à menor temperatura")
+    t.add_argument("--truncadas-max", type=float, default=0.02,
+                   help="aumento máximo da fração de respostas truncadas em relação à menor temperatura")
 
     d = sub.add_parser("dificuldade", help="acerto de cada questão do treino e seleção das que dão sinal")
-    d.add_argument("--temperatura", type=float, help="padrão: grpo.temperature do YAML")
+    d.add_argument("--temperatura", help="número ou escolha.json do passo temperaturas (padrão: grpo.temperature)")
     d.add_argument("--amostras", type=int, default=16)
     d.add_argument("--maximo", type=float, default=1.0, help="descarta também questões com p acima disto")
     d.add_argument("--limite", type=int, help="só as N primeiras questões (ensaio)")
@@ -171,9 +200,8 @@ def main() -> None:
     a.add_argument("amostras", nargs="+", help="arquivos amostras.jsonl (do 03_avaliar.py ou do passo dificuldade)")
     a.add_argument("--nome", default="auditoria")
 
-    for sp in (d, a):
-        sp.add_argument("--fracao", type=float, default=0.75,
-                        help="fração mínima das amostras na mesma letra errada para entrar na auditoria")
+    a.add_argument("--fracao", type=float, default=0.75,
+                   help="fração mínima das amostras na mesma letra errada para entrar na auditoria")
 
     args = ap.parse_args()
     s = load_settings(model=getattr(args, "modelo", None))

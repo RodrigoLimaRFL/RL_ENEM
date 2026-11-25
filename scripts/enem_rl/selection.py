@@ -95,6 +95,29 @@ def group_stats(table: pd.DataFrame, by: list[str]) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def choose_temperature(stats: pd.DataFrame, queda_max: float = 0.05, truncadas_max: float = 0.02) -> dict:
+    """Temperatura do treino a partir da tabela de ``group_stats(..., ["temperatura"])``.
+
+    A referência é a menor temperatura medida. São aceitas as temperaturas em que
+    a acurácia cai no máximo ``queda_max`` e as respostas truncadas sobem no máximo
+    ``truncadas_max`` em relação a ela; entre essas, fica a de maior ``com_sinal``
+    (no empate, a menor temperatura).
+    """
+    stats = stats.sort_values("temperatura")
+    ref = stats.iloc[0]
+    ok = stats[(stats["acuracia"] >= ref["acuracia"] - queda_max)
+               & (stats["truncadas"] <= ref["truncadas"] + truncadas_max)]
+    best = ok.sort_values(["com_sinal", "temperatura"], ascending=[False, True]).iloc[0]
+    return {
+        "temperatura": float(best["temperatura"]),
+        "com_sinal": float(best["com_sinal"]), "acuracia": float(best["acuracia"]),
+        "truncadas": float(best["truncadas"]),
+        "criterio": (f"maior com_sinal com acurácia >= {ref['acuracia']:.3f} - {queda_max} e truncadas <= "
+                     f"{ref['truncadas']:.3f} + {truncadas_max} (referência: T={ref['temperatura']})"),
+        "aceitas": [float(t) for t in ok["temperatura"]],
+    }
+
+
 # decisões da auditoria que tiram a questão do treino ("ok" mantém)
 EXCLUDE_DECISIONS = ("gabarito_errado", "anulada", "ambigua")
 

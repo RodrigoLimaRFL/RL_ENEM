@@ -43,7 +43,8 @@ bash run.sh               # depois o experimento completo (dias)
 
 Faz a instalação (se o `.venv` não tiver a marca `.venv/.instalado`, gravada
 no fim de uma instalação bem-sucedida), o download, a calibração, a linha
-de base e, para cada variante, o treino, a escolha do checkpoint pela
+de base, a escolha da temperatura e das questões de treino que dão sinal
+(seção 7) e, para cada variante, o treino (em `treinos/grpo_sel_<variante>`), a escolha do checkpoint pela
 validação, a avaliação desse checkpoint e a comparação com a base. Os
 registros de cada etapa ficam em `logs/<data>/<etapa>.log`.
 
@@ -56,7 +57,8 @@ checkpoint. Para refazer uma etapa, apague a saída dela (por exemplo
 | ----------- | ----------------------------------------------------------------------- | ----------------------------- |
 | `ENSAIO`    | `1`: 10 questões e 2 amostras na avaliação, 3 passos de treino; saídas com o prefixo `ensaio_` (a calibração é a completa) | `ENSAIO=1 bash run.sh` |
 | `VARIANTES` | quais variantes treinar, na ordem                                       | `VARIANTES="A D" bash run.sh` |
-| `PULAR`     | etapas a pular: `instalar`, `baixar`, `calibrar`, `base`, `treino_X`, `checkpoints_X`, `avaliar_X`, `comparar_X` | `PULAR="baixar" bash run.sh` |
+| `SELECAO`   | `1` (padrão): treina só nas questões que dão sinal, na temperatura escolhida; `0`: todas as questões, temperatura do YAML | `SELECAO=0 bash run.sh` |
+| `PULAR`     | etapas a pular: `instalar`, `baixar`, `calibrar`, `base`, `temperaturas`, `dificuldade`, `treino_X`, `checkpoints_X`, `avaliar_X`, `comparar_X` | `PULAR="baixar" bash run.sh` |
 
 Antes do experimento completo, leia o relatório da calibração
 (`resultados/teste_rapido/relatorio.md`, seção 5). Se a acurácia ou o
@@ -255,49 +257,46 @@ Acompanhar:
 ### Treinar só nas questões que dão sinal: `05_selecionar.py`
 
 No primeiro treino, 79% dos grupos acertaram as 8 respostas e 6,5% erraram as
-8: só 14% deram gradiente. O `05_selecionar.py` mede a dificuldade de cada
-questão do treino com o próprio modelo e grava a lista das que ele acerta às
-vezes. As respostas usam a amostragem e o limite de tokens do treino (seção
-`grpo`) e as alternativas embaralhadas:
+8: só 14% deram gradiente. Por isso o `run.sh` (com `SELECAO=1`, o padrão)
+mede a dificuldade de cada questão do treino com o próprio modelo e treina só
+nas que ele acerta às vezes, numa temperatura escolhida para maximizar essas
+questões. As respostas usam a amostragem e o limite de tokens do treino (seção
+`grpo`) e as alternativas embaralhadas. Para rodar os passos à mão:
 
 ```bash
-# temperatura das respostas no treino: fração de questões com sinal (com_sinal) em cada uma (estimativa: ~30 min na H100)
+# 1. fração de questões com sinal (com_sinal) em cada temperatura, 256 questões × 16 respostas (~30 min na H100)
 python 05_selecionar.py temperaturas --temperaturas 0.6 0.8 1.0 1.2
-# acerto de cada questão do treino na temperatura escolhida, 16 respostas cada (estimativa: ~40 min)
-python 05_selecionar.py dificuldade --temperatura 1.0 --amostras 16
+# 2. acerto de cada questão do treino na temperatura escolhida, 16 respostas cada (~40 min)
+python 05_selecionar.py dificuldade --temperatura resultados/temperaturas/escolha.json
+# 3. treino nessas questões e nessa temperatura
+python 04_treinar.py --variante A --nome grpo_sel_A --sobrepor resultados/dificuldade/sobrepor.yaml
 ```
 
-Saídas em `resultados/temperaturas/` (`temperaturas.md`) e `resultados/dificuldade/`:
-`por_questao.csv` (acertos de cada questão), `selecao.json` (as questões com
-0 < p < 1; `--maximo 0.75` tira também as quase sempre certas) e
-`auditoria.md`/`auditoria.csv`. Para treinar só nelas, no YAML:
+**Escolha da temperatura.** A referência é a menor temperatura medida. Ficam
+as temperaturas em que a acurácia cai no máximo 5 pontos (`--queda-max 0.05`)
+e as respostas truncadas sobem no máximo 2 pontos (`--truncadas-max 0.02`);
+entre elas, a de maior `com_sinal`. A tabela e a escolha ficam em
+`resultados/temperaturas/temperaturas.md` e `escolha.json`.
+
+**Seleção.** `resultados/dificuldade/` tem `por_questao.csv` (acertos de cada
+questão), `selecao.json` (as questões com 0 < p < 1; `--maximo 0.75` tira
+também as quase sempre certas) e `sobrepor.yaml`, que o `04_treinar.py
+--sobrepor` aplica por cima da configuração:
 
 ```yaml
 treino:
   selecao: resultados/dificuldade/selecao.json
-  excluir: resultados/dificuldade/auditoria.csv   # só as marcadas como problema na coluna decisao
+grpo:
+  temperature: 1.0   # a escolhida; a avaliação continua em avaliacao.temperature (0,6)
 ```
 
-Com a temperatura escolhida, ajuste também `grpo.temperature` (a avaliação fica
-em `avaliacao.temperature`, 0,6).
+Para refazer a seleção (outro modelo, outra versão do dataset), apague
+`resultados/temperaturas/` e `resultados/dificuldade/`. Com `SELECAO=0`, o
+`run.sh` treina em todas as questões na temperatura do YAML, com os nomes
+`grpo_X` do primeiro experimento.
 
-**Gabarito.** A auditoria lista as questões em que o modelo nunca acerta e pelo
-menos 75% das respostas escolhem a mesma outra letra: ou o gabarito está
-errado, ou é uma alternativa-armadilha. Confira cada uma com o gabarito oficial
-e as anulações e preencha a coluna `decisao` (`gabarito_errado`, `anulada`,
-`ambigua` ou `ok`); o `treino.excluir` tira do treino as três primeiras. Isso
-precisa vir antes de treinar na seleção: uma questão com gabarito errado que o
-modelo às vezes "acerta" passa no filtro e premia a resposta errada. Para
-auditar as partições de avaliação, use as amostras do `03_avaliar.py`:
-
-```bash
-python 05_selecionar.py auditoria resultados/base/amostras.jsonl --nome auditoria_avaliacao
-```
-
-Erros confirmados nas partições de avaliação devem ser corrigidos no dataset
-(nova versão no Hub), não só excluídos do treino.
-
-Se o treino parar no meio, retome do último checkpoint:
+Se o treino parar no meio, retome do último checkpoint (com o mesmo `--sobrepor`,
+se houver; o `run.sh` faz isso sozinho):
 
 ```bash
 python 04_treinar.py --variante A --retomar treinos/grpo_A/checkpoint-150
@@ -387,7 +386,7 @@ resultados/grpo_A/            avaliação do modelo treinado
 resultados/checkpoints_grpo_A/
 resultados/comparacao_base_vs_grpo_A/
 resultados/temperaturas/       temperatura das respostas no treino (05_selecionar.py)
-resultados/dificuldade/        acerto por questão do treino, selecao.json, auditoria do gabarito
+resultados/dificuldade/        acerto por questão do treino, selecao.json, sobrepor.yaml
 ```
 
 `modelos/`, `treinos/`, `resultados/` e `logs/` ficam fora do git. Para
@@ -419,7 +418,8 @@ depois `bash run.sh`. Passo a passo:
 1. [ ] Instalar, configurar o `.env` e baixar o modelo (seções 2 a 4)
 2. [ ] Rodar o teste rápido e ler o relatório (seção 5)
 3. [ ] Avaliar a linha de base (seção 6)
-4. [ ] Ensaio curto de treino e depois o treino da variante A (seção 7)
-5. [ ] Escolher o checkpoint e avaliar a variante A (seções 8 e 9)
-6. [ ] Comparar com a base (seção 10)
-7. [ ] Repetir 4 a 6 para B, C e D, conforme o tempo estimado na calibração
+4. [ ] Escolher a temperatura e as questões de treino que dão sinal (seção 7, `05_selecionar.py`)
+5. [ ] Ensaio curto de treino e depois o treino da variante A (seção 7)
+6. [ ] Escolher o checkpoint e avaliar a variante A (seções 8 e 9)
+7. [ ] Comparar com a base (seção 10)
+8. [ ] Repetir 5 a 7 para B, C e D, conforme o tempo estimado na calibração

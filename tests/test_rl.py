@@ -328,3 +328,35 @@ def test_choose_questions_applies_selection_and_exclusion(tmp_path):
     (tmp_path / "z.json").write_text(json.dumps({"ids": ["zz"]}), encoding="utf-8")
     with pytest.raises(SystemExit):
         treinar.choose_questions(qs, {"selecao": str(tmp_path / "z.json")})
+
+
+def test_choose_temperature():
+    import pandas as pd
+
+    from enem_rl.selection import choose_temperature
+
+    stats = pd.DataFrame({
+        "temperatura": [0.6, 0.8, 1.0, 1.2],
+        "acuracia": [0.87, 0.86, 0.84, 0.80],   # 1.2 cai 7 pontos: fora
+        "truncadas": [0.00, 0.01, 0.015, 0.03],
+        "com_sinal": [0.20, 0.25, 0.30, 0.40],
+    })
+    c = choose_temperature(stats)
+    assert c["temperatura"] == 1.0 and c["aceitas"] == [0.6, 0.8, 1.0]
+    assert choose_temperature(stats, truncadas_max=0.012)["temperatura"] == 0.8
+    # empate em com_sinal: a menor temperatura
+    tie = stats.assign(com_sinal=[0.3, 0.3, 0.3, 0.3])
+    assert choose_temperature(tie)["temperatura"] == 0.6
+
+
+def test_read_temperature(tmp_path):
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("selecionar", Path(__file__).parents[1] / "scripts" / "05_selecionar.py")
+    sel = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sel)
+    cfg = {"grpo": {"temperature": 0.6}}
+    (tmp_path / "escolha.json").write_text(json.dumps({"temperatura": 1.0}), encoding="utf-8")
+    assert sel.read_temperature(None, cfg) == 0.6
+    assert sel.read_temperature("0.8", cfg) == 0.8
+    assert sel.read_temperature(str(tmp_path / "escolha.json"), cfg) == 1.0
