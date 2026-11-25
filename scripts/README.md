@@ -252,6 +252,51 @@ Acompanhar:
 - **Sinal de problema:** `frac_reward_zero_std` perto de 1 por muito tempo. Quer dizer
   que em quase todo grupo as 8 respostas acertam (ou erram) juntas, e o GRPO não aprende.
 
+### Treinar só nas questões que dão sinal: `05_selecionar.py`
+
+No primeiro treino, 79% dos grupos acertaram as 8 respostas e 6,5% erraram as
+8: só 14% deram gradiente. O `05_selecionar.py` mede a dificuldade de cada
+questão do treino com o próprio modelo e grava a lista das que ele acerta às
+vezes. As respostas usam a amostragem e o limite de tokens do treino (seção
+`grpo`) e as alternativas embaralhadas:
+
+```bash
+# temperatura das respostas no treino: fração de questões com sinal (com_sinal) em cada uma (estimativa: ~30 min na H100)
+python 05_selecionar.py temperaturas --temperaturas 0.6 0.8 1.0 1.2
+# acerto de cada questão do treino na temperatura escolhida, 16 respostas cada (estimativa: ~40 min)
+python 05_selecionar.py dificuldade --temperatura 1.0 --amostras 16
+```
+
+Saídas em `resultados/temperaturas/` (`temperaturas.md`) e `resultados/dificuldade/`:
+`por_questao.csv` (acertos de cada questão), `selecao.json` (as questões com
+0 < p < 1; `--maximo 0.75` tira também as quase sempre certas) e
+`auditoria.md`/`auditoria.csv`. Para treinar só nelas, no YAML:
+
+```yaml
+treino:
+  selecao: resultados/dificuldade/selecao.json
+  excluir: resultados/dificuldade/auditoria.csv   # só as marcadas como problema na coluna decisao
+```
+
+Com a temperatura escolhida, ajuste também `grpo.temperature` (a avaliação fica
+em `avaliacao.temperature`, 0,6).
+
+**Gabarito.** A auditoria lista as questões em que o modelo nunca acerta e pelo
+menos 75% das respostas escolhem a mesma outra letra: ou o gabarito está
+errado, ou é uma alternativa-armadilha. Confira cada uma com o gabarito oficial
+e as anulações e preencha a coluna `decisao` (`gabarito_errado`, `anulada`,
+`ambigua` ou `ok`); o `treino.excluir` tira do treino as três primeiras. Isso
+precisa vir antes de treinar na seleção: uma questão com gabarito errado que o
+modelo às vezes "acerta" passa no filtro e premia a resposta errada. Para
+auditar as partições de avaliação, use as amostras do `03_avaliar.py`:
+
+```bash
+python 05_selecionar.py auditoria resultados/base/amostras.jsonl --nome auditoria_avaliacao
+```
+
+Erros confirmados nas partições de avaliação devem ser corrigidos no dataset
+(nova versão no Hub), não só excluídos do treino.
+
 Se o treino parar no meio, retome do último checkpoint:
 
 ```bash
@@ -326,7 +371,7 @@ variantes entre si (ex.: `comparar resultados/grpo_A resultados/grpo_D`).
 run.sh                        todas as etapas em sequência
 instalar_ambiente.sh          cria o .venv
 requirements.txt              dependências além de PyTorch, vLLM, TRL e PEFT
-01_baixar_modelo.py ... 04_treinar.py
+01_baixar_modelo.py ... 05_selecionar.py
 enem_rl/                      prompt, leitura da resposta, recompensas, métricas, relatórios
 .env.example, .env            token e caminhos (o .env fica fora do git)
 configs/rl.yaml               hiperparâmetros
@@ -341,6 +386,8 @@ resultados/base/              avaliação da linha de base
 resultados/grpo_A/            avaliação do modelo treinado
 resultados/checkpoints_grpo_A/
 resultados/comparacao_base_vs_grpo_A/
+resultados/temperaturas/       temperatura das respostas no treino (05_selecionar.py)
+resultados/dificuldade/        acerto por questão do treino, selecao.json, auditoria do gabarito
 ```
 
 `modelos/`, `treinos/`, `resultados/` e `logs/` ficam fora do git. Para

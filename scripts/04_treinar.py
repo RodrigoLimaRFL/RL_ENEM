@@ -35,12 +35,13 @@ from pathlib import Path
 import yaml
 
 from enem_rl.calibration import deep_merge
-from enem_rl.config import load_config, load_settings, provenance
+from enem_rl.config import load_config, load_settings, provenance, resolve
 from enem_rl.data import load_questions, write_json, write_jsonl
 from enem_rl.generation import MODEL_LEN_MARGIN, load_tokenizer
 from enem_rl.prompt import make_item, render
 from enem_rl.report import plot_training
 from enem_rl.rewards import VARIANTS, RewardConfig, trl_reward_funcs
+from enem_rl.selection import read_ids
 
 
 def build_dataset(questions: list[dict], tokenizer, epochs: int, seed: int, thinking: bool):
@@ -55,6 +56,26 @@ def build_dataset(questions: list[dict], tokenizer, epochs: int, seed: int, thin
             rows.append({"prompt": render(tokenizer, it, thinking), "answer": it.answer,
                          "n_alternatives": len(it.alternatives), "id": q["id"], "epoch": epoch})
     return Dataset.from_list(rows)
+
+
+def choose_questions(questions: list[dict], treino: dict) -> list[dict]:
+    """Aplica ``treino.selecao`` (só essas questões) e ``treino.excluir`` (tira essas)."""
+    if path := treino.get("selecao"):
+        ids = read_ids(resolve(path))
+        missing = ids - {q["id"] for q in questions}
+        if missing:
+            raise SystemExit(f"{len(missing)} ids de {path} não estão no treino (dataset de outra versão?): "
+                             f"{sorted(missing)[:5]}")
+        questions = [q for q in questions if q["id"] in ids]
+        print(f"Seleção {path}: {len(questions)} questões")
+    if path := treino.get("excluir"):
+        ids = read_ids(resolve(path))
+        before = len(questions)
+        questions = [q for q in questions if q["id"] not in ids]
+        print(f"Exclusão {path}: {before - len(questions)} questões removidas")
+    if not questions:
+        raise SystemExit("nenhuma questão de treino depois da seleção e da exclusão")
+    return questions
 
 
 def grpo_settings(cfg: dict, s, max_steps: int | None, prompt_max: int) -> dict:
@@ -101,7 +122,7 @@ def main() -> None:
     from trl import GRPOConfig, GRPOTrainer
 
     tokenizer = load_tokenizer(s.model_path, s.model_revision)
-    questions = load_questions(s, "train")
+    questions = choose_questions(load_questions(s, "train"), cfg["treino"])
     if limit := args.limite or cfg["treino"]["limite_questoes"]:
         questions = random.Random(seed).sample(questions, min(limit, len(questions)))
     epochs = cfg["treino"]["epocas"]
