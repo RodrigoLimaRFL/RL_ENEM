@@ -41,6 +41,12 @@ recompensas:
 treino:
   epocas: 2                   # cada época é uma cópia do treino com alternativas embaralhadas
   limite_questoes: null       # use um número pequeno para depurar
+  # Só as questões que dão sinal ao GRPO (0 < acerto < 1): selecao.json gravado por
+  # "05_selecionar.py dificuldade" (caminho relativo a scripts/). null: todo o treino.
+  selecao: null
+  # Questões a tirar do treino (gabarito errado, anulada...): CSV com coluna id, ou
+  # texto com um id por linha. Pode ser o auditoria.csv filtrado pela coluna decisao.
+  excluir: null
 
 lora:                         # peft.LoraConfig
   r: 16                       # proposta: entre 1 e 32 (documentação da TRL)

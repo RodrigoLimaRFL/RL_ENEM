@@ -1,5 +1,6 @@
 import json
 import random
+from pathlib import Path
 
 import pytest
 
@@ -259,3 +260,71 @@ def test_paths_are_relative_to_scripts_folder(monkeypatch, tmp_path):
     assert s.dataset == "RodrigoLimaRFL/rl-enem"  # não há pasta local com esse nome: é o id no Hub
     v = config.code_version()
     assert len(v["hash_codigo"]) == 12
+
+
+# Seleção por dificuldade e auditoria do gabarito -----------------------------------
+def _sample_rows(qid, answer_orig, letters_orig, order):
+    """Linhas no formato de generate(): letras recebidas na ordem original, gravadas na mostrada."""
+    from enem_rl.prompt import LETTERS
+
+    shown_answer = LETTERS[order.index(LETTERS.index(answer_orig))]
+    rows = []
+    for k, lo in enumerate(letters_orig):
+        shown = None if lo is None else LETTERS[order.index(LETTERS.index(lo))]
+        rows.append({"split": "train", "id": qid, "exam": "ENEM", "year": 2019, "area": "humanas",
+                     "has_figure": False, "order": order, "answer": shown_answer, "sample": k,
+                     "letter": shown, "correct": shown == shown_answer, "truncated": lo is None,
+                     "n_tokens": 100, "completion": f"<think>x</think>\nResposta: {shown}"})
+    return rows
+
+
+def test_difficulty_selection_and_audit():
+    import pandas as pd
+
+    from enem_rl.selection import audit_candidates, difficulty, group_stats, select
+
+    order = [2, 0, 4, 1, 3]
+    df = pd.DataFrame(
+        _sample_rows("facil", "C", ["C"] * 8, order)
+        + _sample_rows("medio", "B", ["B"] * 3 + ["D"] * 5, order)
+        + _sample_rows("gabarito", "A", ["E"] * 7 + [None], order)     # sempre a mesma outra letra
+        + _sample_rows("dificil", "A", ["B", "C", "D", "E"] * 2, [0, 1, 2, 3, 4]))
+    t = difficulty(df).set_index("id")
+    assert t.loc["facil", "p"] == 1 and t.loc["facil", "gabarito"] == "C"
+    assert t.loc["medio", "acertos"] == 3 and t.loc["medio", "letra_modal"] == "D"
+    assert t.loc["gabarito", "letra_modal"] == "E" and t.loc["gabarito", "fracao_modal"] == 7 / 8
+    assert t.loc["gabarito", "sem_letra"] == 1 / 8
+    assert list(select(t.reset_index())["id"]) == ["medio"]
+    assert select(t.reset_index(), maximo=0.25).empty
+    assert list(audit_candidates(t.reset_index())["id"]) == ["gabarito"]
+    g = group_stats(t.reset_index(), ["split"]).iloc[0]
+    assert g["todas_certas"] == 0.25 and g["todas_erradas"] == 0.5 and g["com_sinal"] == 0.25
+
+
+def test_read_ids_formats(tmp_path):
+    from enem_rl.selection import read_ids
+
+    (tmp_path / "s.json").write_text(json.dumps({"ids": ["a", "b"]}), encoding="utf-8")
+    (tmp_path / "e.txt").write_text("# comentário\na\n\nc\n", encoding="utf-8")
+    (tmp_path / "auditoria.csv").write_text("id,decisao\na,gabarito_errado\nb,ok\nc,\nd,anulada\n",
+                                            encoding="utf-8")
+    assert read_ids(tmp_path / "s.json") == {"a", "b"}
+    assert read_ids(tmp_path / "e.txt") == {"a", "c"}
+    assert read_ids(tmp_path / "auditoria.csv") == {"a", "d"}
+
+
+def test_choose_questions_applies_selection_and_exclusion(tmp_path):
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("treinar", Path(__file__).parents[1] / "scripts" / "04_treinar.py")
+    treinar = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(treinar)
+    qs = [{"id": i} for i in "abcd"]
+    (tmp_path / "s.json").write_text(json.dumps({"ids": ["a", "b", "c"]}), encoding="utf-8")
+    (tmp_path / "x.txt").write_text("b\n", encoding="utf-8")
+    out = treinar.choose_questions(qs, {"selecao": str(tmp_path / "s.json"), "excluir": str(tmp_path / "x.txt")})
+    assert [q["id"] for q in out] == ["a", "c"]
+    assert treinar.choose_questions(qs, {"selecao": None, "excluir": None}) == qs
+    (tmp_path / "z.json").write_text(json.dumps({"ids": ["zz"]}), encoding="utf-8")
+    with pytest.raises(SystemExit):
+        treinar.choose_questions(qs, {"selecao": str(tmp_path / "z.json")})
