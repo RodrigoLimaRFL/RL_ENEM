@@ -26,7 +26,6 @@
 \newcommand{\aviso}[1]{\textcolor{red}{(#1)}}
 
 \titulo{Aprendizado por reforço com recompensa verificável em provas brasileiras de Linguagens e Humanas: um resultado nulo e seu diagnóstico}
-\tituloestrangeiro{Reinforcement learning with verifiable rewards on Brazilian Languages and Humanities exams: a null result and its diagnosis}
 \autor{\textcolor{red}{[Nome(s) do(s) aluno(s)] (preencher)}}
 \data{2026}
 
@@ -35,8 +34,6 @@
 \selectlanguage{brazil}
 \begin{center}
   {\ABNTEXchapterfont\bfseries\large \imprimirtitulo\par}
-  \vspace{0.4\baselineskip}
-  {\large\itshape \imprimirtituloestrangeiro\par}
   \vspace{0.6\baselineskip}
   \imprimirautor\par
   \imprimirdata
@@ -47,14 +44,6 @@
 Este trabalho testou se o aprendizado por reforço com recompensas verificáveis (RLVR), via GRPO com LoRA, melhora o Qwen3-14B em questões de Linguagens e Humanas do ENEM, da Unicamp e da Fuvest, com o gabarito oficial como recompensa. No primeiro experimento, com as 1.593 questões de treino, 79,4\% dos grupos de respostas acertaram todas as amostras e o treino quase não teve sinal. No segundo, só com as 359 questões que o modelo às vezes acerta, os grupos sem gradiente caíram de cerca de 86\% para 24--41\%. Ainda assim, nenhuma das quatro variantes de recompensa diferiu do modelo sem treino: com as 541 questões de avaliação agrupadas, as diferenças ficaram entre $-0{,}3$ e $+0{,}3$ ponto percentual, e os intervalos de confiança excluem ganhos acima de 0,9 ponto. O modelo-base já acerta 83--93\% das questões, o que deixa pouca margem para o RLVR.
 
 \textbf{Palavras-chave}: Aprendizado por reforço. GRPO. ENEM. Vestibular. Resultado nulo.
-\end{resumo}
-
-\begin{resumo}[Abstract]
-\begin{otherlanguage*}{english}
-This work tested whether reinforcement learning with verifiable rewards (RLVR), via GRPO with LoRA, improves Qwen3-14B on Languages and Humanities questions from ENEM, Unicamp and Fuvest, with the official answer key as the reward. In the first experiment, with all 1,593 training questions, 79.4\% of response groups were entirely correct and training had almost no signal. In the second, using only the 359 questions the model sometimes answers correctly, zero-gradient groups fell from about 86\% to 24--41\%. Still, none of the four reward variants differed from the untrained model: pooling the 541 evaluation questions, differences lay between $-0.3$ and $+0.3$ percentage points, and confidence intervals rule out gains above 0.9 points. The base model already answers 83--93\% of the questions, leaving little room for RLVR.
-
-\textbf{Keywords}: Reinforcement learning. GRPO. ENEM. University entrance exams. Null result.
-\end{otherlanguage*}
 \end{resumo}
 
 \section{Introdução}
