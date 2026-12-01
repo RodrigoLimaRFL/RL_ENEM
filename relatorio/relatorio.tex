@@ -1,0 +1,162 @@
+% Relatório final em formato ABNT (abnTeX2), uma coluna, cerca de 6 páginas.
+% Convenção: texto em VERMELHO = incerto ou a preencher; a explicação vem entre parênteses.
+\documentclass[article,12pt,oneside,a4paper,brazil]{abntex2}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}          % Times, conforme a ABNT
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{url}
+\usepackage[alf]{abntex2cite}  % citações (SOBRENOME et al., ano)
+\hypersetup{hidelinks}
+
+% Espaço menor em torno dos títulos de seção, para caber em 6 páginas
+\setbeforesecskip{-2ex plus -.5ex minus -.2ex}
+\setaftersecskip{1.2ex plus .2ex}
+\setbeforesubsecskip{-1.5ex plus -.5ex minus -.2ex}
+\setaftersubsecskip{1ex plus .2ex}
+
+% Marca de incerteza: texto em vermelho + explicação entre parênteses.
+\newcommand{\inc}[2]{\textcolor{red}{#1 (#2)}}
+% Aviso solto (sem texto afirmado): só a explicação em vermelho.
+\newcommand{\aviso}[1]{\textcolor{red}{(#1)}}
+
+\titulo{Aprendizado por reforço com recompensa verificável em provas brasileiras de Linguagens e Humanas: um resultado nulo e seu diagnóstico}
+\tituloestrangeiro{Reinforcement learning with verifiable rewards on Brazilian Languages and Humanities exams: a null result and its diagnosis}
+\autor{\textcolor{red}{[Nome(s) do(s) aluno(s)] (preencher)}}
+\data{2026}
+
+\begin{document}
+
+\selectlanguage{brazil}
+\begin{center}
+  {\ABNTEXchapterfont\bfseries\large \imprimirtitulo\par}
+  \vspace{0.4\baselineskip}
+  {\large\itshape \imprimirtituloestrangeiro\par}
+  \vspace{0.6\baselineskip}
+  \imprimirautor\par
+  \imprimirdata
+\end{center}
+\vspace{-\baselineskip}
+
+\begin{resumo}
+Este trabalho testou se o aprendizado por reforço com recompensas verificáveis (RLVR), via GRPO com LoRA, melhora o Qwen3-14B em questões de Linguagens e Humanas do ENEM, da Unicamp e da Fuvest, com o gabarito oficial como recompensa. No primeiro experimento, com as 1.593 questões de treino, 79,4\% dos grupos de respostas acertaram todas as amostras e o treino quase não teve sinal. No segundo, só com as 359 questões que o modelo às vezes acerta, os grupos sem gradiente caíram de cerca de 86\% para 24--41\%. Ainda assim, nenhuma das quatro variantes de recompensa diferiu do modelo sem treino: com as 541 questões de avaliação agrupadas, as diferenças ficaram entre $-0{,}3$ e $+0{,}3$ ponto percentual, e os intervalos de confiança excluem ganhos acima de 0,9 ponto. O modelo-base já acerta 83--93\% das questões, o que deixa pouca margem para o RLVR.
+
+\textbf{Palavras-chave}: Aprendizado por reforço. GRPO. ENEM. Vestibular. Resultado nulo.
+\end{resumo}
+
+\begin{resumo}[Abstract]
+\begin{otherlanguage*}{english}
+This work tested whether reinforcement learning with verifiable rewards (RLVR), via GRPO with LoRA, improves Qwen3-14B on Languages and Humanities questions from ENEM, Unicamp and Fuvest, with the official answer key as the reward. In the first experiment, with all 1,593 training questions, 79.4\% of response groups were entirely correct and training had almost no signal. In the second, using only the 359 questions the model sometimes answers correctly, zero-gradient groups fell from about 86\% to 24--41\%. Still, none of the four reward variants differed from the untrained model: pooling the 541 evaluation questions, differences lay between $-0.3$ and $+0.3$ percentage points, and confidence intervals rule out gains above 0.9 points. The base model already answers 83--93\% of the questions, leaving little room for RLVR.
+
+\textbf{Keywords}: Reinforcement learning. GRPO. ENEM. University entrance exams. Null result.
+\end{otherlanguage*}
+\end{resumo}
+
+\section{Introdução}
+
+O aprendizado por reforço com recompensas verificáveis (RLVR) melhorou o raciocínio de modelos de linguagem em matemática e código, onde a resposta pode ser checada automaticamente. O GRPO \cite{shao2024} estima a vantagem de cada resposta comparando-a com as demais respostas à mesma pergunta. Trabalhos recentes levam o RLVR a outros domínios \cite{su2025}. Em português, o Bode Reasoning \cite{garcia2026} usa ajuste supervisionado, e o único RLVR que encontramos é na área da saúde \cite{abonizio2026}.
+
+Provas de vestibular têm gabarito oficial e são usadas como teste de sistemas de inteligência artificial desde \citeonline{silveira2017}, com conjuntos como o BLUEX \cite{almeida2023,santos2025} e avaliações com o ENEM \cite{pires2023}. Este trabalho usa o gabarito como recompensa para treinar o Qwen3-14B \cite{yang2025qwen3} e pergunta: (PP1) o GRPO melhora a acurácia em Linguagens e Humanas em relação ao modelo sem treino? (PP2) onde aparece o ganho? (PP3) recompensas auxiliares de formato, tamanho e idioma do raciocínio mudam o resultado?
+
+As respostas às PP1 e PP3 são negativas, e a PP2 fica restrita a uma análise por área.
+
+\section{Métodos}
+
+\subsection{Dados e modelo}
+
+Cada questão é texto em português: enunciado e quatro ou cinco alternativas, com as figuras descritas em texto (caderno ledor do INEP, legendas do BLUEX \cite{santos2025} ou, em 2027, descrições revisadas manualmente). O treino tem 1.593 questões (ENEM 2009--2019; Unicamp e Fuvest 2018--2025, do BLUEX); a validação, 189 (ENEM 2020--2021); o teste, 270 (ENEM 2022--2024); e o teste limpo, 82 (Unicamp e Fuvest 2027, posteriores ao lançamento do modelo). Nenhuma prova de treino aparece na avaliação. O modelo é o Qwen3-14B no modo de raciocínio, treinado com LoRA \cite{hu2021lora} de \textit{rank} 16 em todas as camadas lineares, numa GPU H100 de 80 GB, com a biblioteca TRL e geração pelo vLLM.
+
+\subsection{Algoritmo e recompensas}
+
+Para cada questão $q$, o modelo gera $G=8$ respostas, cada uma recebe uma recompensa $r_i$, e a vantagem é normalizada no grupo, $A_i = (r_i - \bar{r})/\sigma_r$. Se as oito respostas acertam ou erram juntas, todas as vantagens são nulas e o grupo não contribui para o gradiente. As quatro variantes de recompensa são: \textbf{A}, 1 se a alternativa extraída coincide com o gabarito e 0 caso contrário; \textbf{B}, A mais um bônus de 0,1 pelo formato; \textbf{C}, B menos uma penalidade de até 0,2 para respostas acima de 75\% do limite de tokens; \textbf{D}, C mais um bônus de 0,1 se o raciocínio está em português. As alternativas são embaralhadas a cada época.
+
+Os dois experimentos compartilham taxa de aprendizado constante de $10^{-5}$ após 10 passos de aquecimento, sem termo de KL ($\beta=0$), 64 respostas por passo (8 questões $\times$ 8 respostas) e duas épocas. A Tabela~\ref{tab:config} mostra o que muda entre eles.
+
+\begin{table}[htb]
+\centering
+\caption{Configuração dos dois experimentos}
+\label{tab:config}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+ & \textbf{Experimento 1} & \textbf{Experimento 2} \\
+\midrule
+Questões de treino & 1.593 (todas) & 359 (acerto entre 0 e 1) \\
+Temperatura no treino & 0,6 & 1,2 (escolhida) \\
+Limite de tokens da resposta & 3.072 & 2.048 \\
+Passos de otimização & 398 & 89 \\
+Tempo por variante & 11,4 h & 2,6 h \\
+\bottomrule
+\end{tabular}
+\fonte{Elaborado pelos autores. O limite de tokens mudou porque a calibração de memória foi refeita antes do segundo experimento; o modelo-base foi reavaliado com o novo limite.}
+\end{table}
+
+\subsection{Avaliação}
+
+Cada modelo responde 8 vezes a cada questão de avaliação, com temperatura 0,6. A métrica principal é a acurácia média por amostra (avg@8). A diferença para o modelo-base é testada por partição com \textit{bootstrap} pareado e com o teste exato de McNemar sobre o voto da maioria e, como cada partição sozinha tem pouco poder \cite{miller2024}, também com as três partições agrupadas (541 questões). O checkpoint de cada variante foi escolhido pela validação, entre os salvos a cada 25 passos.
+
+\section{Experimento 1: treino em todas as questões}
+
+O modelo-base acerta 83,4\% da validação, 92,5\% do teste e 88,3\% do teste limpo (avg@8). Nenhuma variante diferiu dele em nenhuma partição (todas a até 1,5 ponto, sem significância); com as partições agrupadas, as diferenças vão de $-0{,}16$ a $+0{,}09$ ponto (Tabela~\ref{tab:resultados}).
+
+As métricas de treino explicam o resultado. Em 79,4\% dos grupos as oito respostas acertaram, e em 6,5\% todas erraram: só 14,1\% dos grupos tinham vantagem diferente de zero, e entre 97 e 120 dos 398 passos tiveram gradiente exatamente nulo. A recompensa de treino ficou estável em torno de 0,875 desde o início. As recompensas auxiliares eram praticamente constantes dentro de cada grupo e não alteravam a vantagem: o formato já estava quase sempre correto, a penalidade de tamanho quase nunca disparava, e o bônus de português disparou em 0,02\% das respostas. As quatro variantes foram, na prática, o mesmo experimento repetido, e a dispersão entre elas mede o ruído entre rodadas.
+
+\section{Experimento 2: treino nas questões que dão sinal}
+
+Polaris \cite{an2025polaris} e DAPO \cite{yu2025dapo} removem do treino as questões que o modelo sempre resolve, e \citeonline{bae2025} mostram que questões de dificuldade intermediária maximizam o aprendizado. O segundo experimento seguiu essa linha, em duas etapas automáticas.
+
+Primeiro, 256 questões de treino receberam 16 respostas em cada temperatura entre 0,6 e 1,2. A fração de questões com acertos e erros mudou pouco, de 19,1\% (T=0,6) para 20,7\% (T=1,2), sem queda de acurácia, e a regra escolheu T=1,2. Segundo, todas as 1.593 questões receberam 16 respostas em T=1,2: 72,6\% foram sempre acertadas, 4,8\% nunca, e as 359 restantes (22,5\%), com acerto médio de 0,60, formaram o conjunto de treino.
+
+O treino passou a ter sinal: os grupos sem gradiente caíram para 41\% na variante A e 24--37\% nas demais, contra cerca de 86\% antes. Ainda assim, a avaliação não mudou (Tabela~\ref{tab:resultados}): as diferenças agrupadas vão de $-0{,}32$ a $+0{,}25$ ponto, e os 20 checkpoints avaliados na validação ficaram entre 81,7\% e 84,3\%.
+
+\begin{table}[htb]
+\centering
+\caption{Diferença de acurácia (avg@8) em relação ao modelo-base, com as 541 questões de avaliação agrupadas}
+\label{tab:resultados}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{\textbf{Experimento 1}} & \multicolumn{2}{c}{\textbf{Experimento 2}} \\
+\textbf{Variante} & \textbf{Diferença} & \textbf{IC 95\%} & \textbf{Diferença} & \textbf{IC 95\%} \\
+\midrule
+A & $-0{,}16$ & $[-0{,}81;\ +0{,}49]$ & $+0{,}25$ & $[-0{,}30;\ +0{,}83]$ \\
+B & $-0{,}09$ & $[-0{,}74;\ +0{,}53]$ & $+0{,}23$ & $[-0{,}39;\ +0{,}88]$ \\
+C & $0{,}00$ & $[-0{,}72;\ +0{,}72]$ & $-0{,}05$ & $[-0{,}67;\ +0{,}58]$ \\
+D & $+0{,}09$ & $[-0{,}46;\ +0{,}67]$ & $-0{,}32$ & $[-0{,}85;\ +0{,}21]$ \\
+\midrule
+Base (rodada 2 $-$ rodada 1) & \multicolumn{4}{c}{$-0{,}35$ \quad $[-0{,}62;\ -0{,}09]$} \\
+\bottomrule
+\end{tabular}
+\fonte{Elaborado pelos autores. Diferenças em pontos percentuais; \textit{bootstrap} pareado sobre as questões, 5.000 reamostragens.}
+\end{table}
+
+A última linha da Tabela~\ref{tab:resultados} compara as duas avaliações do próprio modelo-base: a diferença, do tamanho dos efeitos das variantes, vem sobretudo do teste limpo, onde as respostas truncadas subiram de 1,4\% para 4,6\% com o limite menor de tokens.
+
+Como a segunda época repete as 359 questões, a recompensa mostra o quanto o modelo aprendeu nelas: o acerto subiu de 0,60--0,61 para 0,63--0,64, só 2 a 4 pontos em questões já vistas, em parte por haver menos respostas truncadas (de 11\% para 9,5\%), que recebem recompensa zero. \inc{O treino mal alterou o modelo, mesmo nas próprias questões de treino}{inferência a partir da recompensa por época, sem avaliação separada}.
+
+\section{Discussão}
+
+Três fatores limitam o ganho possível, mesmo com mais treino.
+
+O primeiro é o teto do modelo-base. O RLVR concentra a probabilidade em soluções que o modelo-base já consegue amostrar, mas raramente ensina o que ele nunca resolve \cite{yue2025}. A diferença entre pass@8 e avg@8 do modelo-base limita esse ganho a cerca de 10 pontos na validação, 4 no teste e 8 no teste limpo, e em modelos Qwen3 já alinhados o RL adicional rende cerca de 2 pontos \cite{liu2025tricks}.
+
+O segundo é o poder estatístico. Com 189 e 270 questões, só diferenças de vários pontos seriam detectáveis \cite{miller2024}, e mesmo agrupadas as 541 questões dão intervalos de cerca de 1,2 ponto de largura. Escolher o checkpoint pela validação enviesa o escolhido para cima, e muitos ganhos publicados de RLVR em conjuntos pequenos cabem na variação entre sementes \cite{hochlehnert2025}.
+
+O terceiro é a recompensa. Com vantagem normalizada no grupo, um bônus que todas as respostas recebem não muda nada. Por isso as variantes B, C e D se comportaram como a A, e o raciocínio em português continuou ausente: o detector \textit{lingua} classificou como português cerca de 0,1\% dos raciocínios, antes e depois do treino; raciocinar no idioma da pergunta exige ajuste supervisionado prévio e um critério rígido na recompensa \cite{zhang2025mthinker}.
+
+Quanto à PP2, a diferença entre Linguagens e Humanas é grande no modelo-base (75,3\% e 92,4\% na validação) e não mudou com o treino; a rotulagem por tópico e demanda cognitiva prevista na proposta não foi concluída. Por fim, cada variante teve uma só semente, e a taxa de aprendizado ($10^{-5}$, cerca de dez vezes a do ajuste completo, como recomendado para LoRA \cite{schulman2025lora}) não foi variada.
+
+\section{Conclusão}
+
+O GRPO com o gabarito oficial como recompensa não melhorou o Qwen3-14B em Linguagens e Humanas. Selecionar as questões por dificuldade resolveu o problema de sinal e reduziu o custo de treino em quatro vezes, mas não bastou: o ganho possível está abaixo do que a avaliação consegue medir.
+
+Um próximo trabalho deveria treinar mais sobre a seleção (por exemplo, oito épocas) e acompanhar a recompensa de treino: se ela não subir, a configuração é fraca demais; se subir sem ganho na avaliação, o problema é de transferência. Deveria também mascarar as respostas truncadas e fixar o checkpoint final de antemão, com duas sementes. Se nada mudar, o modelo está saturado nessas provas, e ganhos exigiriam conhecimento novo, como ajuste supervisionado com um modelo mais forte \cite{yue2025}.
+
+\bibliography{referencias}
+
+\end{document}
