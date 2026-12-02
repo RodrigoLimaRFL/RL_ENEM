@@ -20,12 +20,6 @@ arxiv/*.bbl
 arxiv/*.blg
 arxiv/*.fls
 arxiv/*.fdb_latexmk
-relatorio/*.aux
-relatorio/*.log
-relatorio/*.bbl
-relatorio/*.blg
-relatorio/*.fls
-relatorio/*.fdb_latexmk
 
 # Resultados trazidos do servidor (contêm o .env com o token)
 rl_enem_2026*
