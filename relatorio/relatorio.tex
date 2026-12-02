@@ -68,7 +68,7 @@ Foi utilizado o Qwen3-14B \cite{yang2025qwen3}, um modelo de linguagem com 14 bi
 
 \subsection{\textit{Hardware}}
 
-Para o treino e a avaliação, foi utilizado um servidor com \inc{uma GPU NVIDIA H200}{o registro mostra 140 GB de memória, mas não o modelo}. Cada variante levou 11,4 h para treinar no primeiro experimento e 2,6 h no segundo.
+Para o treino e a avaliação, foi utilizado um servidor com uma GPU NVIDIA H200. Cada variante levou 11,4 h para treinar no primeiro experimento e 2,6 h no segundo.
 
 \section{Métodos}
 
@@ -105,7 +105,7 @@ No segundo experimento, as questões de treino foram escolhidas a partir da difi
 
 \subsection{Avaliação}
 
-Na avaliação, cada modelo respondeu 8 vezes a cada questão da validação e dos testes, com temperatura 0,6, e a métrica principal é a acurácia média por amostra (avg@8). A diferença para o modelo-base foi testada em cada subconjunto com \textit{bootstrap} pareado e com o teste exato de McNemar sobre o voto da maioria. Como cada subconjunto, sozinho, tem pouco poder estatístico \cite{miller2024}, a diferença também foi calculada com os três subconjuntos agrupados (541 questões). O \textit{checkpoint} de cada variante foi escolhido pela acurácia na validação, entre os salvos a cada 25 passos.
+Na avaliação, cada modelo respondeu 8 vezes a cada questão da validação e dos testes, com temperatura 0,6, e a métrica principal é a acurácia média por amostra. A diferença para o modelo-base foi testada em cada subconjunto com \textit{bootstrap} pareado e com o teste exato de McNemar sobre o voto da maioria. Como cada subconjunto, sozinho, tem pouco poder estatístico \cite{miller2024}, a diferença também foi calculada com os três subconjuntos agrupados (541 questões). O \textit{checkpoint} de cada variante foi escolhido pela acurácia na validação, entre os salvos a cada 25 passos.
 
 \section{Resultados e Discussão}
 
@@ -117,7 +117,7 @@ No segundo experimento, a fração de questões com acertos e erros mudou pouco 
 
 \begin{table}[htb]
 \centering
-\caption{Diferença de acurácia (avg@8) em relação ao modelo-base, com as 541 questões de avaliação agrupadas.}
+\caption{Diferença de acurácia média por amostra em relação ao modelo-base, com as 541 questões de avaliação agrupadas.}
 \label{tab:resultados}
 \small
 \begin{tabular}{@{}lrrrr@{}}
@@ -140,11 +140,11 @@ Base (rodada 2 $-$ rodada 1) & \multicolumn{4}{c}{$-0{,}35$ \quad $[-0{,}62;\ -0
 
 Nota-se que a diferença entre as duas avaliações do modelo-base tem o mesmo tamanho das diferenças das variantes, e ocorreu principalmente no teste limpo, devido ao limite menor de tokens.
 
-Como a segunda época repete as mesmas 359 questões, a recompensa de treino indica o quanto o modelo aprendeu nelas. O acerto subiu de cerca de 0,60 na primeira época para valores entre 0,63 e 0,64 na segunda, um aumento de 2 a 4 p.p. em questões já vistas, e parte desse aumento se deve à redução das respostas truncadas (de 11\% para 9,5\%), que recebem recompensa zero. \inc{Dessa forma, o treino quase não alterou o modelo, mesmo nas questões de treino}{inferência a partir da recompensa por época}.
+Como a segunda época repete as mesmas 359 questões, a recompensa de treino indica o quanto o modelo aprendeu nelas. O acerto subiu de cerca de 0,60 na primeira época para valores entre 0,63 e 0,64 na segunda, um aumento de 2 a 4 p.p. em questões já vistas, e parte desse aumento se deve à redução das respostas truncadas (de 11\% para 9,5\%), que recebem recompensa zero. Dessa forma, o treino quase não alterou o modelo, mesmo nas questões de treino.
 
-Uma possível explicação para o resultado é o limite do próprio modelo-base. Segundo \citeonline{yue2025}, o RLVR concentra a probabilidade em soluções que o modelo-base já consegue gerar, mas raramente o ensina a resolver questões que ele nunca resolve. No modelo-base, a diferença entre o pass@8 e o avg@8 é de cerca de 10 p.p. na validação, 4 p.p. no teste e 8 p.p. no teste limpo, o que limita o ganho possível. Além disso, \citeonline{liu2025tricks} relatam ganhos de cerca de 2 p.p. com aprendizado por reforço adicional em modelos Qwen3 já alinhados.
+Uma possível explicação para o resultado é o limite do próprio modelo-base. Segundo \citeonline{yue2025}, o RLVR concentra a probabilidade em soluções que o modelo-base já consegue gerar, mas raramente o ensina a resolver questões que ele nunca resolve. No modelo-base, a diferença entre a proporção de questões em que pelo menos uma das oito respostas acertou e a acurácia média por amostra é de cerca de 10 p.p. na validação, 4 p.p. no teste e 8 p.p. no teste limpo, o que limita o ganho possível. Além disso, \citeonline{liu2025tricks} relatam ganhos de cerca de 2 p.p. com aprendizado por reforço adicional quando o modelo Qwen3 já estava alinhado.
 
-O tamanho dos subconjuntos também limita o que pode ser medido, visto que, com 189 e 270 questões, apenas diferenças de vários pontos percentuais seriam detectáveis \cite{miller2024}. Ademais, \citeonline{hochlehnert2025} mostram que muitos ganhos publicados de RLVR em conjuntos pequenos estão dentro da variação entre sementes.
+O tamanho dos subconjuntos também limitou o que pôde ser medido, pois com 189 e 270 questões, apenas diferenças de vários pontos percentuais seriam detectáveis \cite{miller2024}. Ademais, \citeonline{hochlehnert2025} mostram que muitos ganhos reportados por trabalhos publicados de RLVR em conjuntos pequenos estão dentro da variação entre sementes, o que é o caso deste estudo.
 
 Quanto ao idioma, o raciocínio em português continuou ausente, com apenas 0,1\% dos raciocínios classificados como português antes e depois do treino. Segundo \citeonline{zhang2025mthinker}, para que o modelo raciocine no idioma da pergunta, é necessário um ajuste supervisionado prévio e um critério rígido na recompensa.
 
@@ -153,8 +153,6 @@ Por área, a diferença entre Linguagens e Humanas é grande no modelo-base (75,
 \section{Conclusão}
 
 Este trabalho treinou o Qwen3-14B com GRPO, utilizando o gabarito oficial de provas brasileiras como recompensa, em dois experimentos com quatro variantes de recompensa cada. Em nenhum dos experimentos o treino melhorou a acurácia em Linguagens e Humanas. A seleção das questões por dificuldade aumentou a fração de grupos com sinal e reduziu o tempo de treino de 11,4 h para 2,6 h por variante. As principais limitações são o treino curto do segundo experimento e o uso de uma única semente por variante.
-
-Como trabalhos futuros, sugere-se treinar por mais épocas sobre as questões selecionadas e desconsiderar as respostas truncadas no cálculo da perda.
 
 \bibliography{referencias}
 
