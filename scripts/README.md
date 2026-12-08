@@ -364,6 +364,17 @@ maioria. Saída em `resultados/comparacao_base_vs_grpo_A/` (`comparacao.csv`,
 `comparacao.md` e `comparacao.png`). Compare cada variante com a base e as
 variantes entre si (ex.: `comparar resultados/grpo_A resultados/grpo_D`).
 
+Para as figuras de análise dos dois experimentos juntos (dificuldade, temperatura,
+dinâmica do treino, checkpoints, diferenças com IC, mapas de calor etc.), rode na
+raiz do repositório:
+
+```bash
+python scripts/gerar_figuras.py --exp1 scripts --exp2 rl_enem_20261130/rl_enem_20261130 --saida figuras
+```
+
+`--exp1` e `--exp2` são as pastas com `resultados/` e `treinos/` de cada
+experimento. As figuras e um README com a descrição de cada uma saem em `figuras/`.
+
 ## 11. Onde fica cada coisa
 
 ```
