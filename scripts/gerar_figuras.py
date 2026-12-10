@@ -377,7 +377,7 @@ def fig_forest(e1: Exp, e2: Exp, saida: Path, rng) -> tuple[str, pd.DataFrame]:
     alca.append(Patch(color=NEUTRO, alpha=0.35,
                       label=f"IC da variação do próprio modelo-base entre rodadas ({br(ruido[0], 2)} p.p.)"))
     fig.legend(handles=alca, loc="lower center", ncols=3, fontsize=8, bbox_to_anchor=(0.5, -0.06))
-    fig.suptitle("Diferença de acurácia (avg@8) de cada variante para o modelo-base, com IC 95% por bootstrap",
+    fig.suptitle("Diferença de acurácia média de cada variante para o modelo-base, com IC 95% por bootstrap",
                  x=0.01, ha="left")
     fig.tight_layout()
     salvar(fig, saida, "07_diferencas_forest.png")
@@ -398,7 +398,11 @@ def fig_heatmap_area(e1: Exp, e2: Exp, saida: Path) -> str:
             difs.append([np.nan if v == "base" else 100 * (t[c] - base[c]) for c in colunas])
     valores, difs = np.array(valores), np.array(difs)
 
-    fig, axs = plt.subplots(1, 2, figsize=(13, 5.2))
+    if RELATORIO:
+        figs = [plt.subplots(figsize=(8.5, 6.2)) for _ in range(2)]
+        axs = [ax for _, ax in figs]
+    else:
+        fig, axs = plt.subplots(1, 2, figsize=(13, 5.2))
     curtas = {"val": "Valid.", "test": "Teste", "test_clean": "T. limpo"}
     rot_col = [f"{curtas[s]}\n{AREAS[a][:3]}." for s, a in colunas]
     im = axs[0].imshow(valores, cmap="cividis", vmin=0.7, vmax=1.0, aspect="auto")
@@ -406,7 +410,7 @@ def fig_heatmap_area(e1: Exp, e2: Exp, saida: Path) -> str:
         for j in range(valores.shape[1]):
             axs[0].text(j, i, pct(valores[i, j]), ha="center", va="center", fontsize=8,
                         color="white" if valores[i, j] < 0.86 else "#1B2A3A")
-    fig.colorbar(im, ax=axs[0], format=FMT_PCT, shrink=0.8, label="Acurácia (avg@8)")
+    axs[0].figure.colorbar(im, ax=axs[0], format=FMT_PCT, shrink=0.8, label="Acurácia média")
     axs[0].set_title("Acurácia por partição e área")
 
     lim = np.nanmax(np.abs(difs))
@@ -416,7 +420,7 @@ def fig_heatmap_area(e1: Exp, e2: Exp, saida: Path) -> str:
             txt = "—" if np.isnan(difs[i, j]) else br_sinal(difs[i, j], 1)
             axs[1].text(j, i, txt, ha="center", va="center", fontsize=8,
                         color="white" if abs(np.nan_to_num(difs[i, j])) > lim * 0.65 else "#1B2A3A")
-    fig.colorbar(im2, ax=axs[1], format=FMT_PP, shrink=0.8, label="Diferença para a base (p.p.)")
+    axs[1].figure.colorbar(im2, ax=axs[1], format=FMT_PP, shrink=0.8, label="Diferença para a base (p.p.)")
     axs[1].set_title("Diferença para o modelo-base do mesmo experimento")
 
     for ax in axs:
@@ -426,8 +430,13 @@ def fig_heatmap_area(e1: Exp, e2: Exp, saida: Path) -> str:
         ax.grid(False)
         for s in ax.spines.values():
             s.set_visible(False)
-    fig.tight_layout()
-    salvar(fig, saida, "08_heatmap_area.png")
+    if RELATORIO:
+        for (f, _), nome in zip(figs, ("08a_heatmap_acuracia.png", "08b_heatmap_diferenca.png")):
+            f.tight_layout()
+            salvar(f, saida, nome)
+    else:
+        fig.tight_layout()
+        salvar(fig, saida, "08_heatmap_area.png")
     return ("Mapas de calor da acurácia por partição e área de cada modelo, e da diferença para o "
             "modelo-base do mesmo experimento.")
 
@@ -440,14 +449,14 @@ def fig_pass_k(e1: Exp, saida: Path) -> str:
         d = c[c["split"] == s]
         avg = r.loc[s, "acuracia"]
         ax.fill_between(d["k"], avg, d["pass_at_k"], color=DESTAQUE, alpha=0.12, lw=0)
-        ax.plot(d["k"], d["pass_at_k"], marker="o", color=DESTAQUE, label="pass@k (algum acerto em k)")
-        ax.plot(d["k"], d["maj_at_k"], marker="s", color="#2F6690", label="maj@k (voto da maioria)")
-        ax.axhline(avg, color=CORES["base"], ls="--", lw=1, label="avg@8 (acerto médio)")
+        ax.plot(d["k"], d["pass_at_k"], marker="o", color=DESTAQUE, label="pelo menos uma resposta certa")
+        ax.plot(d["k"], d["maj_at_k"], marker="s", color="#2F6690", label="alternativa mais votada")
+        ax.axhline(avg, color=CORES["base"], ls="--", lw=1, label="acurácia média (8 respostas)")
         p8 = d["pass_at_k"].iloc[-1]
         ax.annotate(f"+{br(100 * (p8 - avg), 1)} p.p.", xy=(8, (p8 + avg) / 2), xytext=(-8, 0),
                     textcoords="offset points", ha="right", va="center", color=DESTAQUE, fontsize=9)
         ax.set_title(PARTICOES[s])
-        ax.set_xlabel("k (respostas)")
+        ax.set_xlabel("Número de respostas por questão")
         ax.set_xticks(range(1, 9))
         ax.yaxis.set_major_formatter(FMT_PCT)
     axs[0].set_ylabel("Acurácia")
@@ -457,7 +466,7 @@ def fig_pass_k(e1: Exp, saida: Path) -> str:
                  "concentra acertos já possíveis", x=0.01, ha="left", y=1.03)
     fig.tight_layout()
     salvar(fig, saida, "09_pass_maj_k.png")
-    return ("Curvas pass@k e maj@k do modelo-base; a distância entre pass@8 e a acurácia média limita o "
+    return ("Fração de questões com pelo menos uma resposta certa e acurácia da alternativa mais votada, em função do número de respostas, no modelo-base; a distância entre a primeira curva com 8 respostas e a acurácia média limita o "
             "ganho possível do RLVR.")
 
 
@@ -541,7 +550,7 @@ def fig_provas(e1: Exp, e2: Exp, saida: Path) -> str:
                 transform=ax.get_yaxis_transform())
     ax.set_yticks(y, [f"{r} · {PARTICOES[s]}" for r, s in zip(t1["rot"], t1["split"])], fontsize=9)
     ax.xaxis.set_major_formatter(FMT_PCT)
-    ax.set_xlabel("Acurácia (avg@8, IC 95%)")
+    ax.set_xlabel("Acurácia média (IC 95%)")
     ax.legend(loc="upper center", fontsize=8, ncols=2, bbox_to_anchor=(0.5, -0.17))
     ax.grid(axis="y", visible=False)
     ax.set_title("Acurácia do modelo-base em cada prova da avaliação")
@@ -596,7 +605,7 @@ def fig_resumo(e1: Exp, e2: Exp, saida: Path) -> str:
         ax.yaxis.set_major_formatter(FMT_PCT)
         ax.grid(axis="x", visible=False)
         ax.set_title(PARTICOES[s])
-    axs[0].set_ylabel("Acurácia (avg@8, IC 95%)")
+    axs[0].set_ylabel("Acurácia média (IC 95%)")
     alca = [Patch(color=CORES[v], label="Modelo-base" if v == "base" else f"Variante {v}") for v in ["base", *VARIANTES]]
     fig.legend(handles=alca, loc="lower center", ncols=5, bbox_to_anchor=(0.5, -0.05))
     fig.suptitle("Acurácia final de cada modelo (eixo a partir de 70%)", x=0.01, ha="left")

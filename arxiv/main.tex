@@ -13,6 +13,7 @@
 \usepackage{booktabs}
 \usepackage{array}
 \usepackage{graphicx}
+\usepackage{placeins}       % \FloatBarrier: figuras antes da conclusão
 \usepackage{url}
 \usepackage[alf]{abntex2cite}  % citações (SOBRENOME et al., ano)
 \hypersetup{hidelinks}
@@ -218,15 +219,7 @@ A Figura~\ref{fig:provas} separa a acurácia do modelo-base por prova, nas duas 
 \fonte{Elaborado pelo autor.}
 \end{figure}
 
-O motivo de o limite de tokens afetar principalmente o teste limpo aparece na Figura~\ref{fig:tokens}. No modelo-base, as respostas erradas são bem mais longas que as certas, com mediana de 806 tokens contra 436 em Humanas, e de 725 contra 484 em Linguagens. Com o limite de 3.072 tokens da primeira rodada, 2,1\% das respostas do teste limpo eram certas e passavam de 2.048 tokens, contra 0,3\% na validação e 0,05\% no teste. Com o limite menor, essas respostas passam a ser truncadas e contadas como erradas, e a queda observada na segunda rodada (1,5 p.p. no teste limpo, 0,3 p.p. na validação e 0,05 p.p. no teste) acompanha essas proporções. Na segunda rodada, inclusive, 4,6\% das respostas do teste limpo foram truncadas, contra 0,1\% no teste.
-
-\begin{figure}[htb]
-\centering
-\caption{Comprimento das respostas do modelo-base no primeiro experimento, por área e acerto. A linha horizontal de cada violino marca a mediana.}
-\label{fig:tokens}
-\includegraphics[width=0.8\textwidth]{11_tokens_violino.png}
-\fonte{Elaborado pelo autor.}
-\end{figure}
+O limite de tokens afetou principalmente o teste limpo por causa do comprimento das respostas. No modelo-base, as respostas erradas são bem mais longas que as certas, com mediana de 806 tokens contra 436 em Humanas, e de 725 contra 484 em Linguagens. Com o limite de 3.072 tokens da primeira rodada, 2,1\% das respostas do teste limpo eram certas e passavam de 2.048 tokens, contra 0,3\% na validação e 0,05\% no teste. Com o limite menor, essas respostas passam a ser truncadas e contadas como erradas, e a queda observada na segunda rodada (1,5 p.p. no teste limpo, 0,3 p.p. na validação e 0,05 p.p. no teste) acompanha essas proporções. Na segunda rodada, inclusive, 4,6\% das respostas do teste limpo foram truncadas, contra 0,1\% no teste.
 
 Quanto à escolha dos \textit{checkpoints}, a Figura~\ref{fig:checkpoints} mostra a acurácia na validação de todos os que foram salvos, avaliados com 4 respostas por questão. Todos ficam entre 81,7\% e 84,4\%, dentro do intervalo de confiança do modelo-base, e nenhuma curva sobe de forma consistente ao longo do treino. Os \textit{checkpoints} escolhidos vão do passo 25 ao 375, sem padrão entre as variantes, o que indica que a escolha pela validação selecionou principalmente o ruído da amostragem. Como consequência, a diferença na validação tende a ser otimista, e as diferenças no teste e no teste limpo são as mais confiáveis.
 
@@ -252,11 +245,11 @@ No nível de cada questão, a Figura~\ref{fig:matriz} compara o número de acert
 
 Uma possível explicação para o resultado é o limite do próprio modelo-base. Segundo \citeonline{yue2025}, o RLVR concentra a probabilidade em soluções que o modelo-base já consegue gerar, mas raramente o ensina a resolver questões que ele nunca resolve. No modelo-base, a diferença entre a proporção de questões em que pelo menos uma das oito respostas acertou e a acurácia média por amostra é de cerca de 10 p.p. na validação, 4 p.p. no teste e 8 p.p. no teste limpo, o que limita o ganho possível. Além disso, \citeonline{liu2025tricks} relatam ganhos de cerca de 2 p.p. com aprendizado por reforço adicional quando o modelo Qwen3 já estava alinhado.
 
-A Figura~\ref{fig:passk} mostra essas diferenças em função do número de respostas $k$. O pass@k sobe rápido nas primeiras respostas e depois mais devagar, enquanto o voto da maioria (maj@k) fica próximo da acurácia média em todos os subconjuntos. Isso indica que, nas questões em que o modelo às vezes acerta, as respostas certas costumam ser minoria. A área sombreada representa o ganho máximo do cenário em que o treino apenas concentra a probabilidade nas respostas certas que o modelo já gera. No teste, esse ganho seria de no máximo 3,7 p.p., e um ganho realista é uma fração desse valor.
+A Figura~\ref{fig:passk} mostra essas diferenças conforme aumenta o número de respostas consideradas por questão. A fração de questões com pelo menos uma resposta certa sobe rápido nas primeiras respostas e depois mais devagar, enquanto a acurácia da alternativa mais votada fica próxima da acurácia média em todos os subconjuntos. Isso indica que, nas questões em que o modelo às vezes acerta, as respostas certas costumam ser minoria. A área sombreada representa o ganho máximo do cenário em que o treino apenas concentra a probabilidade nas respostas certas que o modelo já gera. No teste, esse ganho seria de no máximo 3,7 p.p., e um ganho realista é uma fração desse valor.
 
 \begin{figure}[htb]
 \centering
-\caption{pass@k e maj@k do modelo-base no primeiro experimento, em função do número de respostas. A linha tracejada é a acurácia média (avg@8).}
+\caption{Fração de questões com pelo menos uma resposta certa e acurácia da alternativa mais votada, em função do número de respostas por questão, no modelo-base do primeiro experimento. A linha tracejada é a acurácia média com oito respostas.}
 \label{fig:passk}
 \includegraphics[width=\textwidth]{09_pass_maj_k.png}
 \fonte{Elaborado pelo autor.}
@@ -266,18 +259,27 @@ O tamanho dos subconjuntos também limitou o que pôde ser medido, pois com 189 
 
 Quanto ao idioma, o raciocínio em português continuou ausente, com apenas 0,1\% dos raciocínios classificados como português antes e depois do treino. Segundo \citeonline{zhang2025mthinker}, para que o modelo raciocine no idioma da pergunta, é necessário um ajuste supervisionado prévio e um critério rígido na recompensa.
 
-Por área, a diferença entre Linguagens e Humanas é grande no modelo-base (75,3\% contra 92,4\% na validação) e não mudou com o treino. A Figura~\ref{fig:heatmap} mostra a acurácia de todos os modelos por subconjunto e área. Linguagens fica abaixo de Humanas em todos os subconjuntos e em todas as linhas, e a diferença é maior na validação. No mapa da direita, a maioria das diferenças para o modelo-base fica abaixo de 1 p.p. As maiores aparecem no teste limpo de Linguagens, com $+3{,}4$ p.p. na variante B dos dois experimentos, o que corresponde a cerca de 11 das 320 respostas dessa célula. Esse ganho não se repete na validação e no teste de Linguagens, em que a mesma variante do primeiro experimento tem diferenças de $-1{,}3$ e $-0{,}6$ p.p.
+Por área, a diferença entre Linguagens e Humanas é grande no modelo-base (75,3\% contra 92,4\% na validação) e não mudou com o treino. A Figura~\ref{fig:heatmapacc} mostra a acurácia de todos os modelos por subconjunto e área. Linguagens fica abaixo de Humanas em todos os subconjuntos e em todas as linhas, e a diferença é maior na validação. Na Figura~\ref{fig:heatmapdif}, que mostra a diferença de cada variante para o modelo-base do mesmo experimento, a maioria das diferenças fica abaixo de 1 p.p. As maiores aparecem no teste limpo de Linguagens, com $+3{,}4$ p.p. na variante B dos dois experimentos, o que corresponde a cerca de 11 das 320 respostas dessa célula. Esse ganho não se repete na validação e no teste de Linguagens, em que a mesma variante do primeiro experimento tem diferenças de $-1{,}3$ e $-0{,}6$ p.p.
 
 \begin{figure}[htb]
 \centering
-\caption{Acurácia por subconjunto e área (à esquerda) e diferença para o modelo-base do mesmo experimento (à direita).}
-\label{fig:heatmap}
-\includegraphics[width=\textwidth]{08_heatmap_area.png}
+\caption{Acurácia média de cada modelo, por subconjunto e área.}
+\label{fig:heatmapacc}
+\includegraphics[width=0.85\textwidth]{08a_heatmap_acuracia.png}
+\fonte{Elaborado pelo autor.}
+\end{figure}
+
+\begin{figure}[htb]
+\centering
+\caption{Diferença de acurácia de cada variante para o modelo-base do mesmo experimento, por subconjunto e área, em p.p.}
+\label{fig:heatmapdif}
+\includegraphics[width=0.85\textwidth]{08b_heatmap_diferenca.png}
 \fonte{Elaborado pelo autor.}
 \end{figure}
 
 Não foi possível separar os resultados por tópico e por demanda cognitiva, pois a rotulagem prevista na proposta não foi concluída. Por fim, cada variante foi treinada com uma única semente, e a taxa de aprendizado não foi variada.
 
+\FloatBarrier
 \section{Conclusão}
 
 Este trabalho treinou o Qwen3-14B com GRPO, utilizando o gabarito oficial de provas brasileiras como recompensa, em dois experimentos com quatro variantes de recompensa cada. Em nenhum dos experimentos o treino melhorou a acurácia em Linguagens e Humanas. A seleção das questões por dificuldade aumentou a fração de grupos com sinal e reduziu o tempo de treino de 11,4 h para 2,6 h por variante. As principais limitações são o treino curto do segundo experimento e o uso de uma única semente por variante. O modelo treinado está disponível no HuggingFace\footnote{\url{https://huggingface.co/RodrigoLimaRFL/rl-enem-qwen3-14b-grpo-lora}} e o código usado está disponível no GitHub\footnote{\url{https://github.com/RodrigoLimaRFL/RL_ENEM}}.
