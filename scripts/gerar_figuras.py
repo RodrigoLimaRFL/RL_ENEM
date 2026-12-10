@@ -22,7 +22,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
-from matplotlib.colors import LogNorm, TwoSlopeNorm  # noqa: E402
+from matplotlib.colors import LinearSegmentedColormap, LogNorm, TwoSlopeNorm  # noqa: E402
 from matplotlib.lines import Line2D  # noqa: E402
 from matplotlib.patches import Patch  # noqa: E402
 from matplotlib.ticker import FuncFormatter  # noqa: E402
@@ -30,6 +30,9 @@ from matplotlib.ticker import FuncFormatter  # noqa: E402
 VARIANTES = "ABCD"
 CORES = {"A": "#0072B2", "B": "#E69F00", "C": "#009E73", "D": "#CC79A7", "base": "#4A5560"}
 DESTAQUE, NEUTRO, CLARO = "#A8432F", "#8A96A3", "#D5DCE3"
+# Escala da acurácia: do quase branco ao azul das outras figuras (Humanas, maj. votada etc.).
+AZUIS = LinearSegmentedColormap.from_list(
+    "azuis", [(0, "#F4F7FA"), (0.5, "#C9D7E4"), (0.78, "#2F6690"), (1, "#1B3F5E")])
 PARTICOES = {"val": "Validação", "test": "Teste", "test_clean": "Teste limpo"}
 AREAS = {"humanas": "Humanas", "linguagens": "Linguagens"}
 SEMENTE = 0
@@ -51,6 +54,12 @@ def milhar(n: float) -> str:
 
 def pct(x: float, casas: int = 1) -> str:
     return br(100 * x, casas) + "%"
+
+
+def texto_sobre(rgba) -> str:
+    """Branco sobre cores escuras, quase preto sobre claras (luminância relativa)."""
+    r, g, b = (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgba[:3])
+    return "white" if 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.3 else "#1B2A3A"
 
 
 FMT_PCT = FuncFormatter(lambda v, _: br(100 * v, 0) + "%")
@@ -123,6 +132,8 @@ def salvar(fig, saida: Path, nome: str) -> None:
         com_titulo = [ax for ax in fig.axes if ax.get_title(loc="left")]
         if len(com_titulo) == 1 and len(fig.axes) - len(com_titulo) <= 1:
             com_titulo[0].set_title("", loc="left")
+    if RELATORIO:  # vetorial para o LaTeX
+        nome = str(Path(nome).with_suffix(".pdf"))
     fig.savefig(saida / nome)
     plt.close(fig)
     print("  ", nome)
@@ -405,11 +416,11 @@ def fig_heatmap_area(e1: Exp, e2: Exp, saida: Path) -> str:
         fig, axs = plt.subplots(1, 2, figsize=(13, 5.2))
     curtas = {"val": "Valid.", "test": "Teste", "test_clean": "T. limpo"}
     rot_col = [f"{curtas[s]}\n{AREAS[a][:3]}." for s, a in colunas]
-    im = axs[0].imshow(valores, cmap="cividis", vmin=0.7, vmax=1.0, aspect="auto")
+    im = axs[0].imshow(valores, cmap=AZUIS, vmin=0.7, vmax=1.0, aspect="auto")
     for i in range(valores.shape[0]):
         for j in range(valores.shape[1]):
             axs[0].text(j, i, pct(valores[i, j]), ha="center", va="center", fontsize=8,
-                        color="white" if valores[i, j] < 0.86 else "#1B2A3A")
+                        color=texto_sobre(im.cmap(im.norm(valores[i, j]))))
     axs[0].figure.colorbar(im, ax=axs[0], format=FMT_PCT, shrink=0.8, label="Acurácia média")
     axs[0].set_title("Acurácia por partição e área")
 
@@ -629,7 +640,7 @@ def main() -> None:
         global RELATORIO
         RELATORIO = True
         plt.rcParams.update({"font.family": "serif", "font.serif": ["Times New Roman", "DejaVu Serif"],
-                             "mathtext.fontset": "stix"})
+                             "mathtext.fontset": "stix", "pdf.fonttype": 42})
         subplots = plt.subplots
 
         def menor(*a, figsize=None, **kw):  # mesma fonte numa figura menor = letras maiores na página
