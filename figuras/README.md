@@ -53,7 +53,7 @@ Mapas de calor da acurácia por partição e área de cada modelo, e da diferen�
 
 ## 09_pass_maj_k.png
 
-Curvas pass@k e maj@k do modelo-base; a distância entre pass@8 e a acurácia média limita o ganho possível do RLVR.
+Fração de questões com pelo menos uma resposta certa e acurácia da alternativa mais votada, em função do número de respostas, no modelo-base; a distância entre a primeira curva com 8 respostas e a acurácia média limita o ganho possível do RLVR.
 
 ![09_pass_maj_k.png](09_pass_maj_k.png)
 
