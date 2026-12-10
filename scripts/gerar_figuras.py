@@ -3,6 +3,8 @@
 
     python scripts/gerar_figuras.py --exp1 scripts --exp2 rl_enem_20261130/rl_enem_20261130 --saida figuras
 
+Com ``--relatorio`` (e ``--saida arxiv/figuras``) sai a versão usada no relatório em LaTeX.
+
 ``--exp1`` e ``--exp2`` são as pastas que contêm ``resultados/`` e ``treinos/`` de
 cada experimento (o 1 usa os nomes grpo_X; o 2, grpo_sel_X). As figuras saem em PNG
 na pasta ``--saida``, com um README que descreve cada uma.
@@ -31,6 +33,7 @@ DESTAQUE, NEUTRO, CLARO = "#A8432F", "#8A96A3", "#D5DCE3"
 PARTICOES = {"val": "Validação", "test": "Teste", "test_clean": "Teste limpo"}
 AREAS = {"humanas": "Humanas", "linguagens": "Linguagens"}
 SEMENTE = 0
+ESCALA_RELATORIO = 0.66
 REAMOSTRAS = 5000
 
 
@@ -108,7 +111,18 @@ class Exp:
         return g[g["size"] == 8]
 
 
+RELATORIO = False  # --relatorio: sem título principal, letras maiores, fonte serifada
+
+
 def salvar(fig, saida: Path, nome: str) -> None:
+    if RELATORIO:
+        # No relatório a legenda da figura faz o papel de título.
+        if fig._suptitle is not None:
+            fig._suptitle.remove()
+            fig._suptitle = None
+        com_titulo = [ax for ax in fig.axes if ax.get_title(loc="left")]
+        if len(com_titulo) == 1 and len(fig.axes) - len(com_titulo) <= 1:
+            com_titulo[0].set_title("", loc="left")
     fig.savefig(saida / nome)
     plt.close(fig)
     print("  ", nome)
@@ -151,12 +165,15 @@ def fig_particoes(e1: Exp, e2: Exp, saida: Path) -> str:
         v = contagem[area].to_numpy()
         ax.barh(y, v, left=esquerda, color=cor, label=AREAS[area], height=0.62)
         for yi, xi, vi in zip(y, esquerda, v):
-            if vi >= 30:
+            if vi >= 60:
                 ax.text(xi + vi / 2, yi, f"{vi:,}".replace(",", "."), ha="center", va="center",
                         color="white" if area == "humanas" else "#1B2A3A", fontsize=9)
         esquerda += v
-    for yi, total in zip(y, esquerda):
-        ax.text(total + 15, yi, f"{int(total):,}".replace(",", "."), va="center", fontweight="bold")
+    for yi, total, h, l in zip(y, esquerda, contagem["humanas"], contagem["linguagens"]):
+        rot = f"{int(total):,}".replace(",", ".")
+        if min(h, l) < 60:  # barra curta demais para os números por área
+            rot += f" ({h} + {l})"
+        ax.text(total + 15, yi, rot, va="center", fontweight="bold")
     ax.set_yticks(y, [rotulos[s] for s in ordem], fontsize=9)
     ax.set_xlabel("Questões")
     ax.set_xlim(0, esquerda.max() * 1.1)
@@ -195,7 +212,7 @@ def fig_dificuldade(e2: Exp, saida: Path) -> str:
             labels=[f"{nm}\n{pct(f / total)}" for nm, f in zip(nomes, fatias)],
             labeldistance=1.15, textprops=dict(fontsize=9))
     ax2.text(0, 0, f"{total:,}".replace(",", ".") + "\nquestões", ha="center", va="center", fontsize=10)
-    ax2.set_title("Seleção do experimento 2")
+    ax2.set_title("Seleção do experimento 2", pad=22)
     salvar(fig, saida, "02_dificuldade_treino.png")
     return ("Distribuição de acertos em 16 respostas por questão de treino, que definiu as 359 "
             "questões do experimento 2.")
@@ -206,8 +223,8 @@ def fig_temperatura(e2: Exp, saida: Path) -> str:
     escolha = json.loads((e2.res / "temperaturas" / "escolha.json").read_text(encoding="utf-8"))["temperatura"]
     painéis = [("acuracia", "Acurácia"), ("com_sinal", "Questões com acertos e erros"),
                ("todas_certas", "Questões sempre acertadas"), ("truncadas", "Respostas truncadas")]
-    fig, axs = plt.subplots(1, 4, figsize=(13, 3.2), sharex=True)
-    for ax, (col, titulo) in zip(axs, painéis):
+    fig, axs = plt.subplots(2, 2, figsize=(10, 6), sharex=True)
+    for ax, (col, titulo) in zip(axs.flat, painéis):
         ax.plot(t["temperatura"], t[col], marker="o", color="#2F6690")
         sel = t[t["temperatura"] == escolha]
         ax.plot(sel["temperatura"], sel[col], marker="o", ms=10, mfc="none", mec=DESTAQUE, mew=2)
@@ -219,9 +236,11 @@ def fig_temperatura(e2: Exp, saida: Path) -> str:
         ax.set_ylim(lo - margem, hi + margem)
         ax.set_title(titulo, fontsize=10)
         ax.set_xticks(t["temperatura"], [br(x) for x in t["temperatura"]])
+    for ax in axs[-1]:
         ax.set_xlabel("Temperatura")
     fig.suptitle(f"Escolha da temperatura ({int(t['questoes'].iloc[0])} questões, 16 respostas cada); "
-                 f"escolhida: {br(escolha)}", x=0.01, ha="left", y=1.04)
+                 f"escolhida: {br(escolha)}", x=0.01, ha="left")
+    fig.tight_layout()
     salvar(fig, saida, "03_temperatura.png")
     return "Efeito da temperatura de amostragem nas questões de treino; o círculo marca a escolhida."
 
@@ -256,9 +275,9 @@ def fig_grupos(e1: Exp, e2: Exp, saida: Path) -> str:
 
 def fig_dinamica(e1: Exp, e2: Exp, saida: Path) -> str:
     linhas = [("frac_reward_zero_std", "Grupos sem gradiente", True),
-              ("rewards/acerto/mean", "Acerto médio das respostas", True),
-              ("completions/mean_length", "Comprimento médio (tokens)", False),
-              ("completions/clipped_ratio", "Respostas truncadas", True)]
+              ("rewards/acerto/mean", "Acerto médio", True),
+              ("completions/mean_length", "Tokens por resposta", False),
+              ("completions/clipped_ratio", "Truncadas", True)]
     fig, axs = plt.subplots(len(linhas), 2, figsize=(12, 11), sharex="col", sharey="row")
     for j, (e, janela) in enumerate(((e1, 15), (e2, 5))):
         for v in VARIANTES:
@@ -380,7 +399,8 @@ def fig_heatmap_area(e1: Exp, e2: Exp, saida: Path) -> str:
     valores, difs = np.array(valores), np.array(difs)
 
     fig, axs = plt.subplots(1, 2, figsize=(13, 5.2))
-    rot_col = [f"{PARTICOES[s]}\n{AREAS[a]}" for s, a in colunas]
+    curtas = {"val": "Valid.", "test": "Teste", "test_clean": "T. limpo"}
+    rot_col = [f"{curtas[s]}\n{AREAS[a][:3]}." for s, a in colunas]
     im = axs[0].imshow(valores, cmap="cividis", vmin=0.7, vmax=1.0, aspect="auto")
     for i in range(valores.shape[0]):
         for j in range(valores.shape[1]):
@@ -431,7 +451,8 @@ def fig_pass_k(e1: Exp, saida: Path) -> str:
         ax.set_xticks(range(1, 9))
         ax.yaxis.set_major_formatter(FMT_PCT)
     axs[0].set_ylabel("Acurácia")
-    axs[0].legend(loc="upper left", fontsize=8)
+    alca, rot = axs[0].get_legend_handles_labels()
+    fig.legend(alca, rot, loc="lower center", ncols=3, bbox_to_anchor=(0.5, -0.1))
     fig.suptitle("Modelo-base (experimento 1): a área sombreada é o teto de ganho de um treino que só "
                  "concentra acertos já possíveis", x=0.01, ha="left", y=1.03)
     fig.tight_layout()
@@ -521,7 +542,7 @@ def fig_provas(e1: Exp, e2: Exp, saida: Path) -> str:
     ax.set_yticks(y, [f"{r} · {PARTICOES[s]}" for r, s in zip(t1["rot"], t1["split"])], fontsize=9)
     ax.xaxis.set_major_formatter(FMT_PCT)
     ax.set_xlabel("Acurácia (avg@8, IC 95%)")
-    ax.legend(loc="upper center", fontsize=8, ncols=2, bbox_to_anchor=(0.5, -0.12))
+    ax.legend(loc="upper center", fontsize=8, ncols=2, bbox_to_anchor=(0.5, -0.17))
     ax.grid(axis="y", visible=False)
     ax.set_title("Acurácia do modelo-base em cada prova da avaliação")
     salvar(fig, saida, "12_acuracia_por_prova.png")
@@ -589,9 +610,25 @@ def main() -> None:
     ap.add_argument("--exp1", type=Path, required=True, help="pasta com resultados/ e treinos/ do experimento 1")
     ap.add_argument("--exp2", type=Path, required=True, help="pasta com resultados/ e treinos/ do experimento 2")
     ap.add_argument("--saida", type=Path, default=Path("figuras"))
+    ap.add_argument("--relatorio", action="store_true",
+                    help="versão para o relatório em LaTeX: sem título principal (a legenda o substitui), "
+                         "letras maiores em relação à figura e fonte Times; não escreve README nem CSV")
     args = ap.parse_args()
 
     estilo()
+    if args.relatorio:
+        global RELATORIO
+        RELATORIO = True
+        plt.rcParams.update({"font.family": "serif", "font.serif": ["Times New Roman", "DejaVu Serif"],
+                             "mathtext.fontset": "stix"})
+        subplots = plt.subplots
+
+        def menor(*a, figsize=None, **kw):  # mesma fonte numa figura menor = letras maiores na página
+            if figsize is not None:
+                figsize = (figsize[0] * ESCALA_RELATORIO, figsize[1] * ESCALA_RELATORIO)
+            return subplots(*a, figsize=figsize, **kw)
+
+        plt.subplots = menor
     args.saida.mkdir(parents=True, exist_ok=True)
     e1, e2 = Exp(1, args.exp1), Exp(2, args.exp2)
     rng = np.random.default_rng(SEMENTE)
@@ -616,6 +653,9 @@ def main() -> None:
         ("13_discordancias_mcnemar.png", fig_discordancias(e1, e2, args.saida)),
         ("14_acuracia_final.png", fig_resumo(e1, e2, args.saida)),
     ]
+    if args.relatorio:
+        print(f"{len(descricoes)} figuras em {args.saida}")
+        return
     diferencas.round(3).to_csv(args.saida / "diferencas.csv", index=False)
 
     readme = ["# Figuras", "",

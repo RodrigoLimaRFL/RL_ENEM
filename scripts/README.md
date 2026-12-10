@@ -375,6 +375,10 @@ python scripts/gerar_figuras.py --exp1 scripts --exp2 rl_enem_20261130/rl_enem_2
 `--exp1` e `--exp2` são as pastas com `resultados/` e `treinos/` de cada
 experimento. As figuras e um README com a descrição de cada uma saem em `figuras/`.
 
+Com `--relatorio --saida arxiv/figuras` sai a versão usada no relatório em LaTeX
+(`arxiv/main.tex`): sem título dentro da figura, já que a legenda faz esse papel,
+letras maiores e fonte Times.
+
 ## 11. Onde fica cada coisa
 
 ```

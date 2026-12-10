@@ -1,5 +1,7 @@
-% Short paper em formato ABNT (abnTeX2), uma coluna.
-% Convenção: texto em VERMELHO = incerto; a explicação vem entre parênteses.
+% Relatório final em formato ABNT (abnTeX2), uma coluna, entre 11 e 14 páginas.
+% Convenção: texto em VERMELHO = incerto ou a preencher; a explicação vem entre parênteses.
+% As figuras em figuras/ são geradas por:
+%   python scripts/gerar_figuras.py --exp1 scripts --exp2 <pasta do exp. 2> --saida arxiv/figuras --relatorio
 \documentclass[article,12pt,oneside,a4paper,brazil]{abntex2}
 
 \usepackage[utf8]{inputenc}
@@ -10,9 +12,17 @@
 \usepackage{amsmath,amssymb}
 \usepackage{booktabs}
 \usepackage{array}
+\usepackage{graphicx}
 \usepackage{url}
 \usepackage[alf]{abntex2cite}  % citações (SOBRENOME et al., ano)
 \hypersetup{hidelinks}
+\graphicspath{{figuras/}}
+
+% Espaço menor em torno dos títulos de seção
+\setbeforesecskip{-2ex plus -.5ex minus -.2ex}
+\setaftersecskip{1.2ex plus .2ex}
+\setbeforesubsecskip{-1.5ex plus -.5ex minus -.2ex}
+\setaftersubsecskip{1ex plus .2ex}
 
 % Marca de incerteza: texto em vermelho + explicação entre parênteses.
 \newcommand{\inc}[2]{\textcolor{red}{#1 (#2)}}
@@ -20,163 +30,257 @@
 \newcommand{\aviso}[1]{\textcolor{red}{(#1)}}
 
 \titulo{Aprendizado por reforço com recompensa verificável em provas brasileiras de Linguagens e Humanas}
-\tituloestrangeiro{Reinforcement learning with verifiable rewards on Brazilian Languages and Humanities exams}
-\autor{\textcolor{red}{[Nome(s) do(s) aluno(s)] (preencher)}}
+\autor{Rodrigo de Freitas Lima}
 \data{2026}
 
 \begin{document}
 
 \selectlanguage{brazil}
-\maketitle
-
-\begin{resumo}
-Este trabalho propõe investigar se o aprendizado por reforço com recompensas verificáveis (RLVR), por meio do algoritmo GRPO, melhora o desempenho do modelo Qwen3-14B em questões de múltipla escolha de Linguagens e Humanas de provas brasileiras (ENEM, BLUEX, Unicamp e Fuvest). O gabarito oficial é a recompensa. Quatro variantes de recompensa serão comparadas, e os resultados serão analisados por tópico e por demanda cognitiva (interpretação de texto ou conhecimento externo). O teste final usa as provas de primeira fase da Unicamp e da Fuvest de 2027, aplicadas depois do lançamento do modelo-base.
-
-\textbf{Palavras-chave}: Aprendizado por reforço. GRPO. ENEM. Língua portuguesa. Raciocínio.
-\end{resumo}
-
-\begin{resumo}[Abstract]
-\begin{otherlanguage*}{english}
-This paper proposes to investigate whether reinforcement learning with verifiable rewards (RLVR), through the GRPO algorithm, improves Qwen3-14B on multiple-choice Languages and Humanities questions from Brazilian exams (ENEM, BLUEX, Unicamp and Fuvest). The official answer key is the reward. Four reward variants will be compared, and results will be analyzed by topic and by cognitive demand (text interpretation or external knowledge). The final test uses the 2027 first-phase Unicamp and Fuvest exams, administered after the base model's release.
-
-\textbf{Keywords}: Reinforcement learning. GRPO. ENEM. Portuguese language. Reasoning.
-\end{otherlanguage*}
-\end{resumo}
+\begin{center}
+  {\Large\bfseries Aprendizado por reforço com recompensa verificável em provas brasileiras de Linguagens e Humanas}\\[1em]
+  Rodrigo de Freitas Lima\\
+  SCC0233 - Aplicações de Aprendizado de Máquina e Mineração de Dados \\
+  São Carlos, \today
+\end{center}
+\vspace{-\baselineskip}
 
 \section{Introdução}
 
-Modelos de linguagem raciocinam melhor quando treinados com aprendizado por reforço e uma recompensa que pode ser checada automaticamente, o chamado RLVR. Em matemática e código, a resposta correta é fácil de verificar, e essa é a base da maior parte dos trabalhos da área. O algoritmo GRPO \cite{shao2024} dispensa o modelo de valor e estima a vantagem de cada resposta comparando-a com as demais respostas amostradas para a mesma pergunta.
+O aprendizado por reforço com recompensas verificáveis (RLVR) é uma técnica de treino de modelos de linguagem em que a recompensa de cada resposta é calculada automaticamente, comparando a resposta do modelo com a resposta correta. Em particular, o algoritmo GRPO \cite{shao2024} dispensa o modelo de valor e estima a vantagem de cada resposta a partir das demais respostas geradas para a mesma pergunta. A maior parte dos trabalhos de RLVR utiliza problemas de matemática e programação, cujas respostas são fáceis de verificar, mas já existem trabalhos que estendem a técnica a outros domínios \cite{su2025}.
 
-Alguns trabalhos já levam o RLVR para fora de matemática e código. \citeonline{su2025} o estendem a medicina, química, psicologia, economia e educação, usando um modelo verificador para dar a recompensa. \citeonline{yu2025rlpr} propõem extrapolá-lo para domínios gerais sem verificadores externos. Em outros idiomas, \citeonline{dobler2026} fazem um estudo em larga escala de GRPO em configurações não inglesas e multilíngues. Em português, o trabalho mais próximo que encontrei é o Bode Reasoning \cite{garcia2026}, que usa ajuste supervisionado (SFT) em um Qwen3-4B com 13.961 instâncias de provas brasileiras e traduções. O raciocínio em português aparece em até 98,7\% das saídas, com queda moderada de acurácia. O único trabalho de RLVR em português que encontrei está na área da saúde \cite{abonizio2026}.
+Em português, \citeonline{garcia2026} treinaram o Bode Reasoning a partir de provas brasileiras, porém com ajuste supervisionado, sem aprendizado por reforço. Já \citeonline{abonizio2026} aplicaram RLVR em português na área da saúde, a partir de diretrizes clínicas oficiais. Provas de vestibular são usadas como teste para sistemas de inteligência artificial desde \citeonline{silveira2017}, e existem conjuntos de dados organizados a partir delas, como o BLUEX \cite{almeida2023,santos2025}, além de avaliações de modelos no ENEM \cite{pires2023}. Essas provas possuem gabarito oficial, o que permite utilizá-lo como recompensa verificável. Até onde sei, não existe nenhum trabalho que utilizou RLVR com o gabarito oficial do ENEM e de vestibulares.
 
-Provas de vestibular são um alvo natural para o RLVR em português, porque trazem gabarito oficial e cobrem demandas diferentes, da interpretação de texto ao conhecimento histórico e geográfico. Elas já são usadas como teste para sistemas de inteligência artificial desde \citeonline{silveira2017}, e há conjuntos organizados como o BLUEX \cite{almeida2023,santos2025} e avaliações com o ENEM \cite{pires2023}. Esses trabalhos medem o desempenho de modelos.
+Nesse sentido, este trabalho investiga se o GRPO, utilizando o gabarito oficial como recompensa, melhora o desempenho do Qwen3-14B \cite{yang2025qwen3} em questões de Linguagens e Humanas, em quais áreas o ganho aparece, e se recompensas auxiliares de formato, tamanho e idioma do raciocínio alteram o resultado.
 
-\inc{Pelo que sei, não existe trabalho de RLVR com gabarito oficial em ENEM e vestibulares}{a conclusão vem de buscas limitadas, sem revisão sistemática da literatura; pode haver trabalhos que não encontrei}.
+\section{Materiais}
 
-Este trabalho propõe preencher essa lacuna com as seguintes perguntas de pesquisa:
-\begin{alineas}
-  \item \textbf{PP1}: o GRPO com o gabarito oficial como recompensa melhora a acurácia do Qwen3-14B em Linguagens e Humanas, em relação ao modelo sem treino?
-  \item \textbf{PP2}: onde o ganho aparece, por tópico e por demanda cognitiva (interpretação ou conhecimento externo), e ele se transfere entre demandas?
-  \item \textbf{PP3}: variantes de recompensa com formato, tamanho e idioma do raciocínio mudam o resultado ou o idioma em que o modelo raciocina?
-\end{alineas}
+\subsection{Conjunto de Dados}
 
-\section{Materiais e métodos}
+O conjunto de dados é composto por questões de múltipla escolha de Linguagens e Humanas, com enunciado e quatro ou cinco alternativas em texto. Questões com figuras foram mantidas apenas quando a figura possui uma descrição textual, obtida do caderno ledor do INEP, das legendas automáticas do BLUEX \cite{santos2025} ou, no caso das provas de 2027, de descrições revisadas manualmente.
 
-\subsection{Dados}
+O treino possui 1.593 questões, do ENEM de 2009 a 2019 e da Unicamp e da Fuvest de 2018 a 2025, estas obtidas do BLUEX. A validação possui 189 questões do ENEM de 2020 e 2021, e o teste possui 270 questões do ENEM de 2022 a 2024. Além disso, foi criado um teste limpo, com 82 questões da Unicamp e da Fuvest de 2027, aplicadas depois do lançamento do modelo, a fim de verificar se há contaminação. Nenhuma prova do treino aparece na validação ou nos testes.
 
-O dado é texto em português: enunciado e quatro ou cinco alternativas. Questões com figura entram como descrição textual, que vem do caderno ledor do INEP, das legendas automáticas do BLUEX \cite{santos2025} ou, nas provas de 2027, de descrições redigidas por um modelo de linguagem e revisadas manualmente (Seção~\ref{sec:construcao}). Só entram questões das áreas de Linguagens e de Humanas. A Tabela~\ref{tab:dados} resume as partições, desenhadas para que nenhuma prova de treino apareça na validação nem no teste.
+A Figura~\ref{fig:particoes} mostra o tamanho de cada subconjunto e a sua divisão entre as duas áreas. Todos os subconjuntos têm quantidades parecidas de questões de Linguagens e de Humanas. O teste limpo é o menor deles, com apenas 42 questões de Humanas e 40 de Linguagens, e por isso os seus intervalos de confiança são os mais largos de toda a avaliação.
 
-\begin{table}[htb]
+\begin{figure}[htb]
 \centering
-\caption{Partições de dados}
-\label{tab:dados}
-\small
-\begin{tabular}{@{}p{2.1cm}p{4.0cm}p{3.1cm}p{5.2cm}@{}}
-\toprule
-\textbf{Partição} & \textbf{Fonte} & \textbf{Edições} & \textbf{Questões} \\
-\midrule
-Treino & ENEM \cite{silveira2017}; PDFs do INEP; BLUEX \cite{almeida2023} & ENEM 2009--2019; Unicamp e Fuvest 2018--2025 & 1.593 (ENEM: 888; BLUEX: 705) \\
-Validação & ENEM (PDFs do INEP) & 2020--2021 & 189 \\
-Teste principal & ENEM \cite{pires2023} & 2022--2024 & 270 \\
-Teste limpo & Unicamp e Fuvest, primeira fase (PDFs oficiais) & 2027 & 82 (Unicamp: 38; Fuvest: 44) \\
-\bottomrule
-\end{tabular}
-\fonte{Elaborado pelos autores.}
-\end{table}
-
-O teste limpo é pequeno. Com 82 questões, o intervalo de confiança de 95\% da acurácia é de $\pm 10{,}8$ pontos percentuais (aproximação normal, com $p = 0{,}5$). Por isso o ENEM 2022--2024 é o teste principal, e Unicamp e Fuvest 2027 servem como verificação contra contaminação.
+\caption{Número de questões em cada subconjunto, por área.}
+\label{fig:particoes}
+\includegraphics[width=\textwidth]{01_particoes.png}
+\fonte{Elaborado pelo autor.}
+\end{figure}
 
 \subsection{Modelo}
 
-O modelo-base é o Qwen3-14B \cite{yang2025qwen3}, um modelo denso de 14 bilhões de parâmetros com modo de raciocínio (\textit{thinking}). \inc{Ele é distribuído sob licença Apache 2.0}{vi essa licença para o Qwen3-30B-A3B, mas não confirmei no cartão do modelo de 14B}. Em bf16, os pesos ocupam cerca de 28 GB. O treino usa adaptação de baixa ordem (LoRA) \inc{sem citação formal}{falta incluir a referência de Hu et al. (2022), que não foi consultada aqui}. Segundo a documentação da TRL \cite{trl}, a LoRA pode igualar o ajuste completo em aprendizado por reforço, com \textit{rank} entre 1 e 32.
+Foi utilizado o Qwen3-14B \cite{yang2025qwen3}, um modelo de linguagem com 14 bilhões de parâmetros e modo de raciocínio (\textit{thinking}), que foi mantido ativo em todos os experimentos. O treino foi feito com LoRA \cite{hu2021lora}, com \textit{rank} 16 em todas as camadas lineares, utilizando a biblioteca TRL para o treino e o vLLM para a geração das respostas.
 
-\subsection{Infraestrutura}
+\subsection{\textit{Hardware}}
 
-O treino roda em uma GPU NVIDIA H100 de 80 GB \inc{com a biblioteca TRL}{\textit{GRPOTrainer} é o que a documentação consultada usa, mas ainda não testei a versão da biblioteca nem a geração com vLLM na mesma GPU}. \aviso{a disponibilidade da H100 ainda não está confirmada; a alternativa é uma RTX 4090 de 24 GB, que exigiria um modelo menor ou QLoRA}. \inc{Os 80 GB devem bastar para o Qwen3-14B com LoRA e oito amostras por questão}{estimativa minha, sem teste de memória}.
+Para o treino e a avaliação, foi utilizado um servidor com uma GPU NVIDIA H200. Cada variante levou 11,4 h para treinar no primeiro experimento e 2,6 h no segundo.
 
-\section{Metodologia}
+\section{Métodos}
 
-\subsection{Construção do conjunto de dados}
-\label{sec:construcao}
+\subsection{Algoritmo e Recompensas}
 
-O conjunto é montado por um programa em Python que baixa as fontes, registra o SHA-256 de cada arquivo e gera as partições, de modo que pode ser refeito a partir dos mesmos arquivos. As fontes são:
-\begin{alineas}
-  \item ENEM 2009--2017: ENEM Challenge \cite{silveira2017}, na versão do Hugging Face \url{eduagarcia/enem_challenge};
-  \item ENEM 2018--2021: PDFs oficiais do INEP, caderno 9 (ledor) do primeiro dia, que reúne Linguagens e Humanas e traz as figuras já descritas em texto pelo INEP. Os conjuntos prontos avaliados para esses anos tinham extração parcial, alternativas removidas ou reescritas, ou texto corrompido. Nos PDFs de 2021, o mapeamento de caracteres das fontes está quebrado, e o texto foi recuperado pelo nome dos glifos;
-  \item ENEM 2022--2024: \texttt{maritaca-ai/enem} \cite{pires2023}, sob licença Apache 2.0, com as descrições de figura do caderno ledor;
-  \item Unicamp e Fuvest 2018--2025: BLUEX \cite{almeida2023}, com as legendas automáticas geradas sem acesso ao enunciado \cite{santos2025};
-  \item Unicamp e Fuvest 2027: PDFs oficiais da prova e do gabarito. Da Unicamp, aplicada em 18 de outubro de 2026, usa-se a versão Q/Y (72 questões); da Fuvest, aplicada em 1.º de novembro de 2026, a versão V1 (80 questões). As demais versões têm as mesmas questões em outra ordem.
-\end{alineas}
+Para cada questão $q$, o modelo gera $G=8$ respostas, e cada resposta recebe uma recompensa $r_i$. A vantagem de cada resposta é calculada normalizando a recompensa dentro do grupo, $A_i = (r_i - \bar{r})/\sigma_r$. Dessa forma, quando as oito respostas acertam ou erram juntas, todas as vantagens são nulas, e o grupo não contribui para o gradiente.
 
-No ENEM, a área de cada questão decorre do seu número no caderno. No BLUEX, vem das disciplinas já rotuladas no conjunto, e questões que misturam Linguagens ou Humanas com Natureza ou Matemática são excluídas. Os PDFs da Unicamp e da Fuvest não indicam a área: os rótulos de área e disciplina das 152 questões foram rascunhados com o Claude Opus 5.5, da Anthropic, e conferidos manualmente pelo autor um a um, sem alterações. São descartadas as questões anuladas, as que não têm alternativas completas em texto (como as de alternativas em imagem) e as que têm figura sem descrição. Por fim, sai do treino toda questão com similaridade textual de 90\% ou mais com alguma questão de validação ou teste; nenhuma foi removida.
-
-A Tabela~\ref{tab:figuras} mostra a origem das descrições de figura em cada partição.
-
-\begin{table}[htb]
-\centering
-\caption{Origem das descrições de figura}
-\label{tab:figuras}
-\small
-\begin{tabular}{@{}p{3.0cm}p{8.0cm}r@{}}
-\toprule
-\textbf{Partição} & \textbf{Origem da descrição} & \textbf{Questões} \\
-\midrule
-Treino & Caderno ledor do INEP (ENEM 2018--2019) & 36 \\
- & Legendas automáticas do BLUEX \cite{santos2025} & 231 \\
-Validação & Caderno ledor do INEP & 30 \\
-Teste principal & Caderno ledor do INEP, via \texttt{maritaca-ai/enem} & 40 \\
-Teste limpo & Claude Opus 5.5, com revisão manual de todas as descrições & 28 \\
-\bottomrule
-\end{tabular}
-\fonte{Elaborado pelos autores.}
-\end{table}
-
-As provas de 2027 não têm descrição pronta das figuras. Das 82 questões do teste limpo, 28 têm figura (14 da Unicamp e 14 da Fuvest), num total de 35 figuras: fotografias, pinturas, gráficos, tabelas, mapas e diagramas. As descrições dessas figuras foram redigidas pelo Claude Opus 5.5 a partir das imagens do PDF oficial, com a instrução de seguir o estilo do caderno ledor: descrever e transcrever o que se vê (textos, rótulos e valores de gráficos e tabelas), sem interpretar o que a questão pede. Quando o texto de uma tabela ou gráfico sai desordenado na extração do PDF, ele é removido do enunciado e substituído pela transcrição. Todas as 35 descrições foram revisadas manualmente pelo autor, com uma ferramenta que mostra cada figura, a página do PDF e o enunciado resultante lado a lado.
-
-A revisão alterou 5 das 35 descrições (14,3\%), em 4 questões. As alterações retiraram detalhes que o revisor não confirmou na figura, corrigiram a descrição de um objeto e ajustaram a pontuação de um título. A distância de Levenshtein, em caracteres, entre a versão original e a revisada das descrições alteradas tem média de 22 (desvio-padrão de 10,9; mínimo de 4 e máximo de 33). Isso equivale, em média, a 5,2\% do tamanho de cada descrição alterada. Considerando as 35 descrições, que têm 522 caracteres em média, a distância média é de 3,1 caracteres.
-
-\subsection{Rotulagem}
-
-Cada questão recebe dois rótulos. O primeiro é o \textbf{tópico}, de uma taxonomia de 15 a 18 categorias (por exemplo, interpretação de texto, história do Brasil, geografia, filosofia e sociologia), com rótulo principal e secundário. O segundo é a \textbf{demanda cognitiva}: interpretação (a resposta está no texto da questão) ou conhecimento externo. \aviso{o procedimento de validação dos rótulos, como concordância entre dois anotadores em uma amostra, ainda precisa ser definido}.
-
-\subsection{Algoritmo}
-
-O treino usa o GRPO \cite{shao2024}. Para cada questão $q$, o modelo gera $G$ respostas $o_1,\dots,o_G$ com a política anterior $\pi_{\text{old}}$, cada uma recebe uma recompensa $r_i$, e a vantagem é normalizada dentro do grupo:
-\begin{equation}
-A_i = \frac{r_i - \text{média}(r_1,\dots,r_G)}{\text{desvio}(r_1,\dots,r_G)} .
-\end{equation}
-A política $\pi_\theta$ maximiza, na forma simplificada em nível de sequência,
-\begin{equation}
-\mathcal{J}(\theta) = \mathbb{E}\!\left[\frac{1}{G}\sum_{i=1}^{G}\min\!\Big(\rho_i A_i,\ \operatorname{clip}(\rho_i,1-\epsilon,1+\epsilon)A_i\Big) - \beta\, D_{\mathrm{KL}}\big(\pi_\theta \,\|\, \pi_{\text{ref}}\big)\right],
-\end{equation}
-com $\rho_i = \pi_\theta(o_i\mid q)/\pi_{\text{old}}(o_i\mid q)$. Questões em que todas as $G$ respostas acertam ou erram dão vantagem nula e não ensinam nada, então o conjunto de treino precisa ter questões de dificuldade média para o modelo.
-
-\subsection{Variantes de recompensa}
-
-A resposta final do modelo é a alternativa escolhida, extraída por um formato fixo. As quatro variantes são:
-\begin{alineas}
-  \item \textbf{A}: $r = 1$ se a alternativa coincide com o gabarito oficial, e $0$ caso contrário;
-  \item \textbf{B}: A mais um bônus se a resposta segue o formato pedido;
-  \item \textbf{C}: B menos uma penalidade para respostas muito longas;
-  \item \textbf{D}: C mais um bônus se o raciocínio está em português \inc{identificado por um detector de idioma}{o detector ainda não foi escolhido}.
-\end{alineas}
-\inc{Os pesos dos bônus e da penalidade serão calibrados na validação}{não tenho valores iniciais bem fundamentados}. As alternativas são embaralhadas a cada época, para evitar viés de posição.
+Foram comparadas quatro variantes de recompensa. Na variante A, a recompensa é 1 se a alternativa extraída da resposta coincide com o gabarito, e 0 caso contrário. A variante B soma à A um bônus de 0,1 caso a resposta siga o formato pedido. A variante C subtrai da B uma penalidade de até 0,2 para respostas que passam de 75\% do limite de tokens, e a variante D soma à C um bônus de 0,1 caso o raciocínio esteja em português, segundo o detector de idioma \textit{lingua}. As alternativas foram embaralhadas a cada época, para evitar viés de posição.
 
 \subsection{Treino}
 
-O treino usa $G = 8$ amostras por questão, LoRA com \textit{rank} \inc{entre 1 e 32}{a faixa vem da documentação da TRL \cite{trl}; o valor final ainda será escolhido} e comprimento máximo de resposta de \inc{4.096 tokens}{valor do exemplo da TRL, não calibrado para o ENEM}. A parada antecipada usa a acurácia no ENEM 2020--2021. Cada variante de recompensa é treinada uma vez; \aviso{o número de sementes por variante depende do tempo disponível na H100, e o prazo do projeto é 27 de novembro de 2026}.
+Os dois experimentos utilizaram taxa de aprendizado constante de $10^{-5}$, após 10 passos de aquecimento, sem o termo de divergência KL ($\beta=0$), com 64 respostas por passo (8 questões com 8 respostas cada) e duas épocas. A Tabela~\ref{tab:config} mostra as diferenças entre os dois experimentos. O limite de tokens mudou porque a calibração de memória foi refeita no servidor antes do segundo experimento, e o modelo-base foi reavaliado com o novo limite.
 
-\subsection{Linhas de base e avaliação}
+\begin{table}[htb]
+\centering
+\caption{Configuração dos dois experimentos.}
+\label{tab:config}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+ & Experimento 1 & Experimento 2 \\
+\midrule
+Questões de treino & 1.593 (todas) & 359 (acerto entre 0 e 1) \\
+Temperatura no treino & 0,6 & 1,2 \\
+Limite de tokens da resposta & 3.072 & 2.048 \\
+Passos de otimização & 398 & 89 \\
+Tempo por variante & 11,4 h & 2,6 h \\
+\bottomrule
+\end{tabular}
+\fonte{Elaborado pelo autor.}
+\end{table}
 
-As linhas de base são o Qwen3-14B sem treino, com resposta única, com voto da maioria entre $k$ amostras (maj@$k$) e com pass@$k$. Todas as medidas usam pelo menos 8 amostras por questão. A métrica principal é a acurácia média. A diferença entre modelos é testada com \textit{bootstrap} pareado e teste de McNemar sobre as respostas por questão.
+No segundo experimento, as questões de treino foram escolhidas a partir da dificuldade medida no próprio modelo, seguindo a abordagem do Polaris \cite{an2025polaris} e do DAPO \cite{yu2025dapo}, que removem do treino as questões que o modelo sempre acerta, visto que questões de dificuldade intermediária maximizam o aprendizado \cite{bae2025}. Primeiro, 256 questões de treino receberam 16 respostas em cada temperatura entre 0,6 e 1,2, e foi escolhida a temperatura com a maior fração de questões com acertos e erros, sem queda de acurácia maior que 5 p.p. Em seguida, todas as 1.593 questões receberam 16 respostas na temperatura escolhida, e foram mantidas apenas as questões com pelo menos um acerto e um erro.
 
-\subsection{Análise}
+\subsection{Avaliação}
 
-Os resultados são separados por tópico e por demanda cognitiva, com intervalos de confiança. Um experimento de transferência treina só com questões de interpretação e testa em tudo, e depois faz o inverso, para ver se o ganho vem de interpretar o texto ou de saber o conteúdo.
+Na avaliação, cada modelo respondeu 8 vezes a cada questão da validação e dos testes, com temperatura 0,6, e a métrica principal é a acurácia média por amostra. A diferença para o modelo-base foi testada em cada subconjunto com \textit{bootstrap} pareado e com o teste exato de McNemar sobre o voto da maioria. Como cada subconjunto, sozinho, tem pouco poder estatístico \cite{miller2024}, a diferença também foi calculada com os três subconjuntos agrupados (541 questões). O \textit{checkpoint} de cada variante foi escolhido pela acurácia na validação, entre os salvos a cada 25 passos.
 
-\subsection{Ameaças à validade}
+\section{Resultados e Discussão}
 
-Há quatro riscos principais. O primeiro é a contaminação: o Qwen3 pode ter visto o ENEM no pré-treino, o que justifica o teste com Unicamp e Fuvest 2027, posteriores ao lançamento do modelo. O segundo é o \textit{reward hacking}, em que o modelo aprende o formato e não o conteúdo. O terceiro é o viés de posição entre as alternativas, tratado com o embaralhamento. O quarto é o tamanho do teste limpo, que limita o poder estatístico.
+\subsection{Primeiro Experimento}
+
+No primeiro experimento, o modelo-base acertou 83,4\% da validação, 92,5\% do teste e 88,3\% do teste limpo. Nenhuma variante teve diferença significativa em relação ao modelo-base em nenhum subconjunto, com todas as diferenças menores que 1,5 p.p. Com os subconjuntos agrupados, as diferenças ficaram entre $-0{,}16$ e $+0{,}09$ p.p., como mostra a Tabela~\ref{tab:resultados}.
+
+Acredita-se que esse resultado é devido à falta de sinal no treino. Em 79,4\% dos grupos, as oito respostas acertaram, e em 6,5\% todas erraram, de modo que apenas 14,1\% dos grupos tinham vantagem diferente de zero, e entre 97 e 120 dos 398 passos tiveram gradiente nulo. A recompensa de treino ficou em torno de 0,875 desde o início. Ademais, as recompensas auxiliares quase não variaram dentro dos grupos, visto que o formato já estava correto em quase todas as respostas, a penalidade de tamanho quase nunca foi aplicada e o bônus de português ocorreu em apenas 0,02\% das respostas. Portanto, as quatro variantes funcionaram como o mesmo experimento repetido quatro vezes.
+
+A Figura~\ref{fig:grupos} detalha essa distribuição, contando quantas das oito respostas de cada grupo acertaram. Somente os grupos com 1 a 7 acertos, na faixa sombreada, geram gradiente. No primeiro experimento, a barra de oito acertos sozinha reúne cerca de 80\% dos grupos, e cada uma das barras intermediárias fica abaixo de 4\%. O caso mais comum entre os grupos com sinal é o de sete acertos, em que uma única resposta errada recebe vantagem negativa e as outras sete recebem uma vantagem positiva pequena.
+
+\begin{figure}[htb]
+\centering
+\caption{Distribuição do número de respostas certas por grupo de oito, durante o treino das quatro variantes.}
+\label{fig:grupos}
+\includegraphics[width=0.85\textwidth]{04_acertos_por_grupo.png}
+\fonte{Elaborado pelo autor.}
+\end{figure}
+
+A Figura~\ref{fig:dinamica} mostra a evolução do treino passo a passo, com uma média móvel sobre as curvas de cada variante. No primeiro experimento, na coluna da esquerda, as quatro curvas se sobrepõem em todos os painéis do início ao fim. A fração de grupos sem gradiente oscila em torno de 85\% e o acerto médio fica perto de 87,5\%. As respostas têm cerca de 640 tokens, e menos de 1\% delas é truncada. Nenhuma dessas medidas muda de patamar entre a primeira e a segunda época, o que é coerente com um modelo que praticamente não mudou durante o treino.
+
+\begin{figure}[htbp]
+\centering
+\caption{Evolução das métricas de treino por passo. A linha pontilhada marca o início da segunda época.}
+\label{fig:dinamica}
+\includegraphics[width=\textwidth]{05_dinamica_treino.png}
+\fonte{Elaborado pelo autor.}
+\end{figure}
+
+\subsection{Segundo Experimento}
+
+No segundo experimento, a fração de questões com acertos e erros mudou pouco com a temperatura, de 19,1\% em 0,6 para 20,7\% em 1,2, sem queda de acurácia, e a temperatura 1,2 foi escolhida. A Figura~\ref{fig:temperatura} mostra as quatro medidas dessa calibração. A acurácia ficou entre 86,6\% e 86,9\% em todas as temperaturas, de modo que o limite de queda de 5 p.p. nem chegou a ser atingido. A fração de questões sempre acertadas caiu de 76,2\% para 74,6\%, e as respostas truncadas subiram de 3,0\% para 3,6\%. Nessa faixa, portanto, a temperatura altera pouco o comportamento do modelo, e a escolha de 1,2 acrescentou apenas 1,6 p.p. de questões com sinal.
+
+\begin{figure}[htb]
+\centering
+\caption{Calibração da temperatura com 256 questões de treino e 16 respostas por questão. O círculo vermelho marca a temperatura escolhida.}
+\label{fig:temperatura}
+\includegraphics[width=0.85\textwidth]{03_temperatura.png}
+\fonte{Elaborado pelo autor.}
+\end{figure}
+
+Nessa temperatura, 72,6\% das questões de treino foram sempre acertadas, 4,8\% nunca foram acertadas, e as 359 restantes (22,5\%), com acerto médio de 60\%, formaram o conjunto de treino. A Figura~\ref{fig:dificuldade} mostra essa distribuição em escala logarítmica. Os dois extremos concentram quase todas as questões, com 1.157 sempre acertadas e 77 nunca acertadas. Entre as selecionadas, 48\% acertam pelo menos 12 das 16 respostas, e 23\% acertam no máximo 4, ou seja, mesmo o conjunto selecionado é inclinado para as questões fáceis. A seleção também mudou a proporção entre as áreas, pois Linguagens, que representa 48\% do treino completo, passou a representar 60\% das questões selecionadas (217 de 359).
+
+\begin{figure}[htb]
+\centering
+\caption{Número de acertos em 16 respostas, na temperatura 1,2, para as 1.593 questões de treino, e a divisão usada na seleção do segundo experimento.}
+\label{fig:dificuldade}
+\includegraphics[width=\textwidth]{02_dificuldade_treino.png}
+\fonte{Elaborado pelo autor.}
+\end{figure}
+
+Com a seleção, a fração de grupos sem gradiente caiu de cerca de 86\% para 41\% na variante A e para valores entre 24\% e 37\% nas demais. Na Figura~\ref{fig:grupos}, as barras do segundo experimento se espalham por todas as contagens de acertos, com 29\% dos grupos com oito acertos, 11\% sem nenhum acerto e 60\% com sinal. Entretanto, a avaliação não mudou, com diferenças agrupadas entre $-0{,}32$ e $+0{,}25$ p.p.
+
+Na coluna da direita da Figura~\ref{fig:dinamica}, a fração de grupos sem gradiente fica entre 20\% e 50\%, e é menor nas variantes C e D. Com o limite de 2.048 tokens, a penalidade de tamanho começa a valer a partir de 1.536 tokens, e ela foi aplicada em cerca de 20\% das respostas, contra 1,6\% no primeiro experimento. Em 27\% dos grupos em que todas as respostas acertaram, pelo menos uma foi penalizada, de modo que esses grupos passaram a gerar gradiente, o que explica a menor fração de grupos sem gradiente nessas duas variantes. Ainda na mesma coluna, o acerto médio cai para menos de 50\% perto de 0,4 época, no mesmo trecho em que o comprimento e a fração de respostas truncadas atingem o máximo. Como as quatro variantes apresentam essa queda no mesmo passo, acredita-se que ela se deve à ordem das questões, que foi a mesma nas quatro variantes.
+
+Como a segunda época repete as mesmas 359 questões, a recompensa de treino indica o quanto o modelo aprendeu nelas. O acerto subiu de cerca de 0,60 na primeira época para valores entre 0,63 e 0,64 na segunda, um aumento de 2 a 4 p.p. em questões já vistas, e parte desse aumento se deve à redução das respostas truncadas (de 11\% para 9,5\%), que recebem recompensa zero. Dessa forma, o treino quase não alterou o modelo, mesmo nas questões de treino.
+
+\subsection{Comparação com o Modelo-Base}
+
+\begin{table}[htb]
+\centering
+\caption{Diferença de acurácia média por amostra em relação ao modelo-base, com as 541 questões de avaliação agrupadas.}
+\label{tab:resultados}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{Experimento 1} & \multicolumn{2}{c}{Experimento 2} \\
+Variante & Diferença & IC 95\% & Diferença & IC 95\% \\
+\midrule
+A & $-0{,}16$ & $[-0{,}81;\ +0{,}49]$ & $+0{,}25$ & $[-0{,}30;\ +0{,}83]$ \\
+B & $-0{,}09$ & $[-0{,}74;\ +0{,}53]$ & $+0{,}23$ & $[-0{,}39;\ +0{,}88]$ \\
+C & $0{,}00$ & $[-0{,}72;\ +0{,}72]$ & $-0{,}05$ & $[-0{,}67;\ +0{,}58]$ \\
+D & $+0{,}09$ & $[-0{,}46;\ +0{,}67]$ & $-0{,}32$ & $[-0{,}85;\ +0{,}21]$ \\
+\midrule
+Base (rodada 2 $-$ rodada 1) & \multicolumn{4}{c}{$-0{,}35$ \quad $[-0{,}62;\ -0{,}09]$} \\
+\bottomrule
+\end{tabular}
+
+{\footnotesize Diferenças em p.p. IC calculado por \textit{bootstrap} pareado sobre as questões, com 5.000 reamostragens.\par}
+\fonte{Elaborado pelo autor.}
+\end{table}
+
+A Figura~\ref{fig:forest} mostra as diferenças de cada variante em cada subconjunto, junto com as diferenças agrupadas da Tabela~\ref{tab:resultados}. Todos os intervalos de confiança contêm o zero. Os do teste limpo são os mais largos, com até 5 p.p. de amplitude, e é nesse subconjunto que aparecem as maiores diferenças pontuais, como $+1{,}52$ p.p. na variante B do primeiro experimento. A faixa cinza indica o intervalo da diferença entre as duas avaliações do próprio modelo-base, e as diferenças agrupadas das oito variantes têm a mesma ordem de grandeza dessa faixa.
+
+\begin{figure}[htb]
+\centering
+\caption{Diferença de acurácia em relação ao modelo-base, por subconjunto e agrupada, com IC 95\% por \textit{bootstrap} pareado.}
+\label{fig:forest}
+\includegraphics[width=\textwidth]{07_diferencas_forest.png}
+\fonte{Elaborado pelo autor.}
+\end{figure}
+
+Nota-se que a diferença entre as duas avaliações do modelo-base tem o mesmo tamanho das diferenças das variantes, e ocorreu principalmente no teste limpo, devido ao limite menor de tokens.
+
+A Figura~\ref{fig:provas} separa a acurácia do modelo-base por prova, nas duas rodadas. Nas provas do ENEM, as duas rodadas diferem em no máximo 0,4 p.p., enquanto na Fuvest e na Unicamp de 2027 a segunda rodada ficou 1,1 e 2,0 p.p. abaixo da primeira. Além disso, a acurácia nas provas de 2027, entre 86\% e 89\%, fica entre a da validação e a do teste, de modo que não há indício claro de contaminação no ENEM de 2022 a 2024, embora a comparação seja limitada por se tratar de provas de bancas diferentes.
+
+\begin{figure}[htb]
+\centering
+\caption{Acurácia do modelo-base por prova nas duas rodadas de avaliação, com IC 95\%.}
+\label{fig:provas}
+\includegraphics[width=0.85\textwidth]{12_acuracia_por_prova.png}
+\fonte{Elaborado pelo autor.}
+\end{figure}
+
+O motivo de o limite de tokens afetar principalmente o teste limpo aparece na Figura~\ref{fig:tokens}. No modelo-base, as respostas erradas são bem mais longas que as certas, com mediana de 806 tokens contra 436 em Humanas, e de 725 contra 484 em Linguagens. Com o limite de 3.072 tokens da primeira rodada, 2,1\% das respostas do teste limpo eram certas e passavam de 2.048 tokens, contra 0,3\% na validação e 0,05\% no teste. Com o limite menor, essas respostas passam a ser truncadas e contadas como erradas, e a queda observada na segunda rodada (1,5 p.p. no teste limpo, 0,3 p.p. na validação e 0,05 p.p. no teste) acompanha essas proporções. Na segunda rodada, inclusive, 4,6\% das respostas do teste limpo foram truncadas, contra 0,1\% no teste.
+
+\begin{figure}[htb]
+\centering
+\caption{Comprimento das respostas do modelo-base no primeiro experimento, por área e acerto. A linha horizontal de cada violino marca a mediana.}
+\label{fig:tokens}
+\includegraphics[width=0.8\textwidth]{11_tokens_violino.png}
+\fonte{Elaborado pelo autor.}
+\end{figure}
+
+Quanto à escolha dos \textit{checkpoints}, a Figura~\ref{fig:checkpoints} mostra a acurácia na validação de todos os que foram salvos, avaliados com 4 respostas por questão. Todos ficam entre 81,7\% e 84,4\%, dentro do intervalo de confiança do modelo-base, e nenhuma curva sobe de forma consistente ao longo do treino. Os \textit{checkpoints} escolhidos vão do passo 25 ao 375, sem padrão entre as variantes, o que indica que a escolha pela validação selecionou principalmente o ruído da amostragem. Como consequência, a diferença na validação tende a ser otimista, e as diferenças no teste e no teste limpo são as mais confiáveis.
+
+\begin{figure}[htb]
+\centering
+\caption{Acurácia na validação de cada \textit{checkpoint}. As estrelas marcam os \textit{checkpoints} escolhidos, e a faixa cinza é o IC 95\% do modelo-base.}
+\label{fig:checkpoints}
+\includegraphics[width=\textwidth]{06_checkpoints_validacao.png}
+\fonte{Elaborado pelo autor.}
+\end{figure}
+
+No nível de cada questão, a Figura~\ref{fig:matriz} compara o número de acertos do modelo-base e de cada variante do segundo experimento. Dos 2.164 pares de questão e variante, 1.720 ficam no canto em que os dois modelos acertam as oito respostas, e 94 no canto em que ambos erram todas. Os demais se espalham perto da diagonal. As variantes acertam mais que o modelo-base em 137 pares e menos em 129, de modo que os ganhos e as perdas por questão praticamente se anulam.
+
+\begin{figure}[htb]
+\centering
+\caption{Número de acertos (de 8) por questão no modelo-base e nas variantes do segundo experimento. Cada célula conta pares de questão e variante, em escala logarítmica.}
+\label{fig:matriz}
+\includegraphics[width=0.6\textwidth]{10_matriz_questoes.png}
+\fonte{Elaborado pelo autor.}
+\end{figure}
+
+\subsection{Discussão}
+
+Uma possível explicação para o resultado é o limite do próprio modelo-base. Segundo \citeonline{yue2025}, o RLVR concentra a probabilidade em soluções que o modelo-base já consegue gerar, mas raramente o ensina a resolver questões que ele nunca resolve. No modelo-base, a diferença entre a proporção de questões em que pelo menos uma das oito respostas acertou e a acurácia média por amostra é de cerca de 10 p.p. na validação, 4 p.p. no teste e 8 p.p. no teste limpo, o que limita o ganho possível. Além disso, \citeonline{liu2025tricks} relatam ganhos de cerca de 2 p.p. com aprendizado por reforço adicional quando o modelo Qwen3 já estava alinhado.
+
+A Figura~\ref{fig:passk} mostra essas diferenças em função do número de respostas $k$. O pass@k sobe rápido nas primeiras respostas e depois mais devagar, enquanto o voto da maioria (maj@k) fica próximo da acurácia média em todos os subconjuntos. Isso indica que, nas questões em que o modelo às vezes acerta, as respostas certas costumam ser minoria. A área sombreada representa o ganho máximo do cenário em que o treino apenas concentra a probabilidade nas respostas certas que o modelo já gera. No teste, esse ganho seria de no máximo 3,7 p.p., e um ganho realista é uma fração desse valor.
+
+\begin{figure}[htb]
+\centering
+\caption{pass@k e maj@k do modelo-base no primeiro experimento, em função do número de respostas. A linha tracejada é a acurácia média (avg@8).}
+\label{fig:passk}
+\includegraphics[width=\textwidth]{09_pass_maj_k.png}
+\fonte{Elaborado pelo autor.}
+\end{figure}
+
+O tamanho dos subconjuntos também limitou o que pôde ser medido, pois com 189 e 270 questões, apenas diferenças de vários pontos percentuais seriam detectáveis \cite{miller2024}. Ademais, \citeonline{hochlehnert2025} mostram que muitos ganhos reportados por trabalhos publicados de RLVR em conjuntos pequenos estão dentro da variação entre sementes, o que é o caso deste estudo.
+
+Quanto ao idioma, o raciocínio em português continuou ausente, com apenas 0,1\% dos raciocínios classificados como português antes e depois do treino. Segundo \citeonline{zhang2025mthinker}, para que o modelo raciocine no idioma da pergunta, é necessário um ajuste supervisionado prévio e um critério rígido na recompensa.
+
+Por área, a diferença entre Linguagens e Humanas é grande no modelo-base (75,3\% contra 92,4\% na validação) e não mudou com o treino. A Figura~\ref{fig:heatmap} mostra a acurácia de todos os modelos por subconjunto e área. Linguagens fica abaixo de Humanas em todos os subconjuntos e em todas as linhas, e a diferença é maior na validação. No mapa da direita, a maioria das diferenças para o modelo-base fica abaixo de 1 p.p. As maiores aparecem no teste limpo de Linguagens, com $+3{,}4$ p.p. na variante B dos dois experimentos, o que corresponde a cerca de 11 das 320 respostas dessa célula. Esse ganho não se repete na validação e no teste de Linguagens, em que a mesma variante do primeiro experimento tem diferenças de $-1{,}3$ e $-0{,}6$ p.p.
+
+\begin{figure}[htb]
+\centering
+\caption{Acurácia por subconjunto e área (à esquerda) e diferença para o modelo-base do mesmo experimento (à direita).}
+\label{fig:heatmap}
+\includegraphics[width=\textwidth]{08_heatmap_area.png}
+\fonte{Elaborado pelo autor.}
+\end{figure}
+
+Não foi possível separar os resultados por tópico e por demanda cognitiva, pois a rotulagem prevista na proposta não foi concluída. Por fim, cada variante foi treinada com uma única semente, e a taxa de aprendizado não foi variada.
+
+\section{Conclusão}
+
+Este trabalho treinou o Qwen3-14B com GRPO, utilizando o gabarito oficial de provas brasileiras como recompensa, em dois experimentos com quatro variantes de recompensa cada. Em nenhum dos experimentos o treino melhorou a acurácia em Linguagens e Humanas. A seleção das questões por dificuldade aumentou a fração de grupos com sinal e reduziu o tempo de treino de 11,4 h para 2,6 h por variante. As principais limitações são o treino curto do segundo experimento e o uso de uma única semente por variante. O modelo treinado está disponível no HuggingFace\footnote{\url{https://huggingface.co/RodrigoLimaRFL/rl-enem-qwen3-14b-grpo-lora}} e o código usado está disponível no GitHub\footnote{\url{https://github.com/RodrigoLimaRFL/RL_ENEM}}.
 
 \bibliography{referencias}
 
